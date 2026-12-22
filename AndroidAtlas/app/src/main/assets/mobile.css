@@ -82,3 +82,4 @@ html.mapOnly main {height:100dvh}
 #dimFound[aria-checked=true] span {background:var(--a)}
 #dimFound[aria-checked=true] span:before {background:var(--bg);transform:translateX(18px)}
 @media(max-height:680px) {aside {height:calc(100dvh - var(--top) - var(--bar));overflow:auto} aside .scroll {overflow:visible} #side .scroll {flex:0 0 auto}}
+#map, #map canvas {background:#000}

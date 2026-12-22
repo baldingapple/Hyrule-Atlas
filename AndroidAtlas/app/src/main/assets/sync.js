@@ -26,7 +26,7 @@
     for (const key of ['done','fav','notes','custom','pins','route','presets','opened','time','date'])
       if (p[key] != null) profile[key] = p[key]
     if (same) {
-      for (const key of ['x','y','z','l','mode','dragons']) profile[key] = P[key]
+      for (const key of ['x','y','z','l','mode','dragons','overview']) profile[key] = P[key]
       profile.show = [...enabled]
     }
     const next = {...db,index:0,profiles:[profile],remote:{source,id,at:Date.now()}}
@@ -78,5 +78,6 @@
     else toast(message)
   }
 })()
+
 
 

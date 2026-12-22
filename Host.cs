@@ -1,5 +1,6 @@
-using System;
+﻿using System;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Linq;
 using System.Collections.Generic;
 using System.Net;
@@ -18,21 +19,62 @@ class Atlas : Form {
  bool test;
  bool mtpTest=Environment.GetCommandLineArgs().Contains("--test-mtp");
  FormWindowState previous;
+ Rectangle beforeFull;
+ bool full,ready;
+ string lastFrame;
+ [DllImport("user32.dll")] static extern bool SetProcessDpiAwarenessContext(IntPtr context);
+ [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr window);
+ // Keep WS_THICKFRAME and the standard window commands for Windows snapping.
+ protected override void WndProc(ref Message m){
+  if(m.Msg==0x83 && !full){ // WM_NCCALCSIZE
+   if(IsZoomed(m.HWnd)){
+    Rectangle work=Screen.FromHandle(m.HWnd).WorkingArea;
+    Marshal.WriteInt32(m.LParam,0,work.Left);Marshal.WriteInt32(m.LParam,4,work.Top);
+    Marshal.WriteInt32(m.LParam,8,work.Right);Marshal.WriteInt32(m.LParam,12,work.Bottom);
+   }
+   m.Result=IntPtr.Zero;return;
+  }
+  if(m.Msg==0x84 && !full && WindowState==FormWindowState.Normal){
+   Point p=PointToClient(new Point(m.LParam.ToInt32()));
+   int n=Padding.Left;
+   int x=p.X<n?-1:p.X>=ClientSize.Width-n?1:0;
+   int y=p.Y<n?-1:p.Y>=ClientSize.Height-n?1:0;
+   if(x!=0||y!=0){m.Result=(IntPtr)(y<0?(x<0?13:x>0?14:12):y>0?(x<0?16:x>0?17:15):x<0?10:11);return;}
+  }
+  base.WndProc(ref m);
+ }
+ void Frame(){
+  Padding=new Padding(full||WindowState!=FormWindowState.Normal?0:Math.Max(5,DeviceDpi/18));
+  string stateName=full?"winFull":WindowState==FormWindowState.Maximized?"winMax":"winNormal";
+  if(ready&&!view.IsDisposed&&stateName!=lastFrame){lastFrame=stateName;Send(stateName);}
+ }
+ void ToggleFull(){
+  if(full){
+   full=false;FormBorderStyle=FormBorderStyle.Sizable;Bounds=beforeFull;WindowState=previous;
+  }else{
+   var screen=Screen.FromControl(this);
+   previous=WindowState;WindowState=FormWindowState.Normal;beforeFull=Bounds;
+   full=true;FormBorderStyle=FormBorderStyle.None;Bounds=screen.Bounds;
+  }
+  Frame();
+ }
  FileSystemWatcher watch;
  DateTime last;
  [STAThread] static void Main(string[] args){
+  SetProcessDpiAwarenessContext(new IntPtr(-4));
   Application.EnableVisualStyles();
-  using(var m=new System.Threading.Mutex(false,"Local\\HyruleOfflineAtlas_018"+(args.Contains("--test-mtp")||args.Contains("--test")?"_check":""))){
+  using(var m=new System.Threading.Mutex(false,"Local\\HyruleOfflineAtlas_0111"+(args.Contains("--test-mtp")||args.Contains("--test")?"_check":""))){
    if(!m.WaitOne(0)){MessageBox.Show("Атлас уже открыт.");return;}
    Application.Run(new Atlas(args.Contains("--test")||args.Contains("--test-mtp")));
   }
  }
  Atlas(bool testing){
-  test=testing; Text="Атлас Хайрула  ·  0.1.8 HD"; BackColor=Color.FromArgb(14,29,34);
+  test=testing; Text="Атлас Хайрула"; BackColor=Color.FromArgb(14,29,34);
   FormClosed+=(a,b)=>{if(server!=null)server.Dispose();};
   Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
   ClientSize=new Size(1360,840); MinimumSize=new Size(920,620);
   if(test){Opacity=0; ShowInTaskbar=false;}else WindowState=FormWindowState.Maximized;
+  Resize+=(a,b)=>Frame();DpiChanged+=(a,b)=>Frame();Frame();
   view.Dock=DockStyle.Fill; Controls.Add(view);Shown+=Start;
  }
  void Error(string s){
@@ -46,6 +88,7 @@ class Atlas : Form {
    var env=await CoreWebView2Environment.CreateAsync(null,data+"WebView");
    await view.EnsureCoreWebView2Async(env);
    var web=view.CoreWebView2;
+   web.Settings.IsNonClientRegionSupportEnabled=true;
    web.Settings.AreDefaultContextMenusEnabled=false;
    web.Settings.IsZoomControlEnabled=false;
    web.Settings.AreDevToolsEnabled=false;
@@ -211,9 +254,32 @@ class Atlas : Form {
    }
    if(s=="backup"&&File.Exists(state)) File.Copy(state,data+DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+".json");
    if(s=="pin")TopMost=!TopMost;
-   if(s=="full"){
-    if(FormBorderStyle==FormBorderStyle.None){FormBorderStyle=FormBorderStyle.Sizable;WindowState=previous;}
-    else{previous=WindowState;WindowState=FormWindowState.Normal;FormBorderStyle=FormBorderStyle.None;WindowState=FormWindowState.Maximized;}
+   if(s=="ready"){ready=true;Frame();}
+   if(s=="full")ToggleFull();
+   if(s=="winMin")WindowState=FormWindowState.Minimized;
+   if(s=="winToggle"){
+    if(full)ToggleFull();
+    else WindowState=WindowState==FormWindowState.Maximized?FormWindowState.Normal:FormWindowState.Maximized;
+   }
+   if(s=="winClose"){Close();return;}
+   if(test&&s=="frameTest"){
+    int[,] checks={{1,1,13},{Width-2,1,14},{1,Height-2,16},{Width-2,Height-2,17},{1,90,10},{Width-2,90,11},{90,1,12},{90,Height-2,15}};
+    for(int i=0;i<8;i++){
+     var p=PointToScreen(new Point(checks[i,0],checks[i,1]));
+     var hit=System.Windows.Forms.Message.Create(Handle,0x84,IntPtr.Zero,new IntPtr((p.Y<<16)|(p.X&65535)));
+     WndProc(ref hit);if(hit.Result.ToInt32()!=checks[i,2])throw new Exception("Resize border "+i);
+    }
+    WindowState=FormWindowState.Minimized;
+    if(WindowState!=FormWindowState.Minimized)throw new Exception("Minimize");
+    WindowState=FormWindowState.Normal;Send("shotDone");
+   }
+   if(test&&s=="narrow"){Size=MinimumSize;view.ZoomFactor=1.25;}
+   if(test&&s=="regular"){view.ZoomFactor=1;Size=new Size(1520,930);}
+   if(test&&s=="portrait"){view.ZoomFactor=1;Size=new Size(930,Math.Min(1060,Screen.FromControl(this).WorkingArea.Height));}
+   if(test&&(s=="shotSmall"||s=="shotAll"||s=="shotNormal"||s=="shotHover"||s=="shotMax"||s=="shotClose"||s=="shotEdge"||s=="shotVertical"||s=="shotMiddle")){
+    await Task.Delay(350);
+    using(var f=File.Create(root+"test-"+s+".png"))await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,f);
+    Send("shotDone");
    }
    if(s.StartsWith("usb:")){
     if(scanning){Send("usbError8");return;}

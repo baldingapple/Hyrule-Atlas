@@ -12,7 +12,7 @@ const state = {
   db:{size:15,labels:true},P:{x:0,y:0,z:1,l:0,done:{},fav:{},route:[]},
   byCat:{region:[['A','region',0,0,0]],town:[['B','town',0,100,0],['C','town',0,200,0]],
     place:[['D','place',0,200,100],['E','place',1,200,0]]},
-  title:o=>o[0],visible:[],W:350,H:620,dpr:3.5,terrain:{render(){}},backgrounds:[{},{},{}],ctx,
+  title:o=>o[0],visible:[],W:350,H:620,dpr:3.5,mapBounds:{begin(){},limit(){}},terrain:{render(){}},backgrounds:[{},{},{}],ctx,
   tool:'',selected:'',byId:new Map(),focusPoint:null,$:()=>({}),statusAt:()=>{}
 }
 vm.createContext(state)
@@ -38,5 +38,6 @@ assert.deepEqual(paint(200),['E'])
 state.db.labels=false
 assert.deepEqual(paint(200),[])
 console.log('PASS: 401 positions, edge clipping, zoom, layers and visibility')
+
 
 

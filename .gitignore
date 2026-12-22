@@ -28,6 +28,9 @@ Versions/*/test*
 *.aab
 *.bak
 AndroidAtlas/guides-draft.js
+AndroidAtlas/screenshots/
+/Versions/0.1.9/
+/Versions/0.1.10/
 
 # Keep the current desktop sources and the tile set used by Gradle.
 /Versions/0.1/

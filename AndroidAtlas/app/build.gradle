@@ -25,13 +25,21 @@ def web = tasks.register('prepareAtlas', Sync) {
             }
             if (line.startsWith('const levels=')) return line.split(',backgrounds=')[0]+',backgrounds=[]'
             if (line.contains('let img=backgrounds[P.l]')) return ' terrain.render(c)'
+            if (line.startsWith('function resize()')) return 'function resize(){mapBounds.resize()}'
+            if (line.startsWith('function zoom(')) return 'function zoom(n,x=W/2,y=H/2){mapBounds.zoom(n,x,y)}'
+            if (line.startsWith('function draw()')) return 'function draw(){mapBounds.limit();if(!frame)frame=requestAnimationFrame(paint)}'
+            if (line.startsWith('function save()')) return line.replace('P.show=', 'mapBounds.limit();P.show=')
+            if (line.contains('c.clearRect(0,0,W,H)')) return ' mapBounds.begin(c)'
+            if (line.trim()=='statusAt(P.x,P.y)') return ' c.restore();statusAt(P.x,P.y)'
+            if (line.contains("case 'fit':")) return " case 'fit':P.x=P.y=0;P.z=mapBounds.fit();focusPoint=null;closePanel();save();return"
+
             line = line.replace("X, Y, Z", "X, Y")
                 .replace("v.length>=2&&v.length<=3", "v.length===2")
                 .replace("if(v.length==3)P.l=v[2]<-200?2:v[2]>800?1:0;", "")
                 .replace("+'   Z '+(z??'—')", "")
                 .replace("[x,y,z??'—']", "[x,y]")
                 .replace("o.slice(3,6)", "o.slice(3,5)")
-                .replace("if(moved){save();return}", "if(moved){save();return} if(document.fullMap)return;")
+                .replace("if(moved){save();return}", "if(moved){save();return} if(document.fullMap||!mapBounds.inside(e.offsetX,e.offsetY))return;")
             line.replace('let bins=new Map,cell=2*r+8;hits=[]',
                          'let bins=new Map,cell=2*r+8,margin=cell+2*r;hits=[]')
                 .replace('if(x<-r||y<-r||x>W+r||y>H+r)continue',
@@ -55,8 +63,8 @@ android {
         applicationId 'local.atlas.viewer'
         minSdk 26
         targetSdk 36
-        versionCode 7
-        versionName '0.2.2-dev'
+        versionCode 8
+        versionName '0.2.3-dev'
     }
     sourceSets.main.assets.srcDir layout.buildDirectory.dir('generated/atlas')
 }
@@ -93,5 +101,6 @@ def bundleGuides = tasks.register('bundleGuides') {
 }
 android.sourceSets.main.assets.srcDir guideDir
 tasks.named('preBuild').configure { dependsOn bundleGuides }
+
 
 

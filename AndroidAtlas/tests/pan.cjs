@@ -6,7 +6,7 @@ const source = code.slice(code.indexOf('const X=x=>'),code.indexOf('function sta
 const visible = [['a','town',0,1,1], ['b','town',0,33,32], ['c','town',0,42,45]]
 const state = {
   db:{size:15,cluster:true,alpha:100}, P:{x:0,y:0,z:1,l:0,done:{},fav:{},route:[]},
-  visible, W:350,H:620,dpr:3.5, terrain:{render(){}},backgrounds:[{}], ctx:new Proxy({},{get:()=>()=>{}}),
+  visible, W:350,H:620,dpr:3.5, mapBounds:{begin(){},limit(){}},terrain:{render(){}},backgrounds:[{}], ctx:new Proxy({},{get:()=>()=>{}}),
   color:()=>'',sym:()=>'',tool:'',selected:'',byId:new Map(),focusPoint:null,$:()=>({}),statusAt:()=>{}
 }
 vm.createContext(state)
@@ -23,4 +23,5 @@ state.P.x=0
 state.paint()
 assert.equal(state.hits.length,3)
 console.log('PASS: 350 pan positions including boundaries, plus ungrouped mode')
+
 
