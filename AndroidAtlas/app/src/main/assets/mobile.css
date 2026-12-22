@@ -1,0 +1,84 @@
+header {height:58px; overflow-x:auto}
+header button {min-width:40px; min-height:42px}
+header .brand, header .grow, [data-a=profiles], [data-a=help],
+[data-a=back], [data-a=mark], [data-a=route],
+[data-a=star], [data-a=toggle], [data-a=delete], [data-a=custom],
+[data-a=newset], [data-a^="remove:"], [data-a=pin] {display:none!important}
+#search {flex:1; min-width:90px; width:auto}
+main {height:calc(100dvh - 58px)}
+aside {position:absolute; inset:58px auto 0 0; z-index:3; width:min(92vw,365px); background:var(--bg)}
+nav {top:8px; white-space:nowrap; gap:0}
+nav button {padding:9px 6px}
+#tools {top:66px; right:6px; max-height:65%; overflow:auto}
+#panel {top:auto; bottom:6px; right:2%; width:96%; max-height:52%; padding:14px}
+#coords {font-size:11px; left:6px; bottom:6px}
+dialog {width:min(94vw,480px); max-height:86dvh; overflow:auto}
+[data-a^="quest:"] {pointer-events:none}
+body {--bar:68px; --top:60px; height:100dvh}
+#head {height:var(--top); gap:10px; padding:0 12px}
+#head .logo {display:block; width:29px; height:34px}
+#head button:not([data-a=settings]) {display:none}
+#head [data-a=settings] {font-size:21px; padding:0; color:var(--gold); width:44px}
+#search {max-width:none; font-size:16px; height:44px}
+main {height:calc(100dvh - var(--top) - var(--bar))}
+footer {position:relative; z-index:5; height:var(--bar); background:var(--bg); display:grid; grid-template-columns:repeat(5,1fr); border-top:1px solid var(--line)}
+footer button {display:flex; align-items:center; justify-content:center; flex-direction:column; gap:4px; background:none; color:var(--dim); padding:0; font-size:clamp(11px,3vw,13px)}
+footer svg {width:46px; height:30px; padding:4px; fill:none; stroke:currentColor; stroke-width:1.75; stroke-linejoin:round; stroke-linecap:round; border-radius:16px}
+footer [aria-pressed=true] {color:var(--a)}
+footer [aria-pressed=true] svg {background:var(--a); color:var(--bg)}
+#shade {position:fixed; inset:var(--top) 0 var(--bar); background:#04121566; z-index:2; display:none}
+#shade:has(+aside:not([hidden])) {display:block}
+aside,dialog,#panel {inset:auto 0 0; width:min(100%,560px); max-width:100%; margin:0 auto; border:1px solid var(--line); border-bottom:none; border-radius:24px 24px 0 0; box-shadow:0 -8px 36px #0004; padding:0 16px 16px; animation:rise .19s ease-out}
+aside {position:fixed; bottom:var(--bar); height:min(64dvh,calc(100dvh - var(--top) - var(--bar))); padding:0}
+aside .pad {padding:0 14px 8px}
+aside progress {margin:4px 0}
+aside .row, dialog .row {min-height:44px}
+.handle { display:block; flex:none; height:24px; touch-action:none; background:linear-gradient(var(--line),var(--line)) center/42px 4px no-repeat}
+aside,dialog,#panel {touch-action:pan-y}
+aside .pad, aside .scroll {overflow-y:auto; overscroll-behavior:contain}
+aside .pad {flex-shrink:0}
+dialog {max-height:88dvh}
+#panel {max-height:73%}
+#toast {bottom:calc(var(--bar) + 10px)}
+@keyframes rise {from {transform:translateY(35px);opacity:.5}}
+@media(max-height:540px) {
+  body {--bar:50px; --top:48px}
+  footer button {gap:0}
+  footer svg {height:25px}
+  aside {height:calc(100dvh - var(--top) - var(--bar)); overflow:auto}
+  aside .scroll {flex-shrink:0; overflow:visible}
+  #tools {top:5px}
+  #coords {bottom:4px}
+}
+@media(prefers-reduced-motion:reduce) {aside,dialog,#panel {animation:none}}
+
+#measure {max-width:96%; white-space:normal; text-align:center}
+#measure button {padding:8px}
+#tools button {width:44px; height:44px}
+#side .scroll {flex:1}
+@media(max-height:540px) { #side .scroll {flex:0 0 auto} }
+dialog [data-pc] {margin-bottom:10px; min-height:46px}
+dialog [data-pc]:disabled {opacity:.55}
+dialog p {overflow-wrap:anywhere}
+
+html.mapOnly #head,html.mapOnly footer,html.mapOnly #map > :not(canvas),html.mapOnly #shade,html.mapOnly aside {display:none!important}
+html.mapOnly main {height:100dvh}
+#tools button[data-a=full] {color:var(--gold); order:-1}
+#panel .guide {margin-top:12px;line-height:1.55}
+.guide ol {padding-left:22px}
+.guide li {margin:8px 0}
+.guide a {color:var(--a);display:inline-block;padding:8px 0}
+.segments {display:grid; grid-template-columns:0.64fr 1.25fr 1.52fr; padding:3px; border-radius:12px; background:var(--soft); gap:2px}
+.segments button {padding:5px 1px; min-width:0; min-height:40px; font-size:clamp(11px,3.38vw,14px); white-space:normal; overflow-wrap:anywhere; line-height:1.2}
+.segments button[aria-pressed=true] {background:var(--a);color:var(--bg);font-weight:600}
+#questOptions small {display:block; color:var(--gold); margin:9px 0 4px}
+#qrows .row {overflow-wrap:anywhere}
+#qcount {min-width:0; overflow-wrap:anywhere}
+#qreset {padding:8px; color:var(--a)}
+#mapOptions .segments {grid-template-columns:0.62fr 1.25fr 1.15fr}
+#dimFound {display:flex;align-items:center;justify-content:space-between;width:100%;min-height:42px;padding:4px;background:none;white-space:normal;text-align:left}
+#dimFound span {background:var(--line);border-radius:16px;width:40px;flex:none;padding:3px}
+#dimFound span:before {content:'';display:block;width:16px;height:16px;background:var(--fg);border-radius:50%}
+#dimFound[aria-checked=true] span {background:var(--a)}
+#dimFound[aria-checked=true] span:before {background:var(--bg);transform:translateX(18px)}
+@media(max-height:680px) {aside {height:calc(100dvh - var(--top) - var(--bar));overflow:auto} aside .scroll {overflow:visible} #side .scroll {flex:0 0 auto}}

@@ -1,0 +1,37 @@
+raw/
+Atlas/Test/
+Atlas/Profiles/
+Atlas/test*
+*.zip
+/*-Map.json
+/objmap-totk.json
+/totk-*.json
+
+Versions/*/Profiles/
+Versions/*/Test/
+Versions/*/test*
+
+# Local data, credentials and build outputs
+**/Profiles/
+*.pfx
+*.pem
+*.key
+*.keystore
+*.jks
+*.dat
+.env
+.env.*
+*.log
+*.exe
+*.dll
+*.apk
+*.aab
+*.bak
+AndroidAtlas/guides-draft.js
+
+# Keep the current desktop sources and the tile set used by Gradle.
+/Versions/0.1/
+/Versions/0.1.[1-5]/
+/Versions/0.1.6/*
+!/Versions/0.1.6/tiles/
+/Versions/0.1.7/

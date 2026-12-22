@@ -1,0 +1,272 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Collections.Generic;
+using System.Net;
+using System.Text;
+using System.Drawing;
+using System.Windows.Forms;
+using System.Threading.Tasks;
+using Microsoft.Web.WebView2.WinForms;
+using Microsoft.Web.WebView2.Core;
+
+class Atlas : Form {
+ ProfileServer server;
+ readonly WebView2 view = new WebView2();
+ readonly string root = AppDomain.CurrentDomain.BaseDirectory;
+ string data, state;
+ bool test;
+ bool mtpTest=Environment.GetCommandLineArgs().Contains("--test-mtp");
+ FormWindowState previous;
+ FileSystemWatcher watch;
+ DateTime last;
+ [STAThread] static void Main(string[] args){
+  Application.EnableVisualStyles();
+  using(var m=new System.Threading.Mutex(false,"Local\\HyruleOfflineAtlas_018"+(args.Contains("--test-mtp")||args.Contains("--test")?"_check":""))){
+   if(!m.WaitOne(0)){MessageBox.Show("Атлас уже открыт.");return;}
+   Application.Run(new Atlas(args.Contains("--test")||args.Contains("--test-mtp")));
+  }
+ }
+ Atlas(bool testing){
+  test=testing; Text="Атлас Хайрула  ·  0.1.8 HD"; BackColor=Color.FromArgb(14,29,34);
+  FormClosed+=(a,b)=>{if(server!=null)server.Dispose();};
+  Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+  ClientSize=new Size(1360,840); MinimumSize=new Size(920,620);
+  if(test){Opacity=0; ShowInTaskbar=false;}else WindowState=FormWindowState.Maximized;
+  view.Dock=DockStyle.Fill; Controls.Add(view);Shown+=Start;
+ }
+ void Error(string s){
+  if(test){File.WriteAllText(root+"test-error.txt",s);Environment.Exit(1);}
+  else MessageBox.Show(this,s,Text);
+ }
+ async void Start(object sender,EventArgs e){
+  try{
+   data=Directory.CreateDirectory(root+(test?"Test":"Profiles")).FullName+@"\";
+   state=data+"atlas.json";
+   var env=await CoreWebView2Environment.CreateAsync(null,data+"WebView");
+   await view.EnsureCoreWebView2Async(env);
+   var web=view.CoreWebView2;
+   web.Settings.AreDefaultContextMenusEnabled=false;
+   web.Settings.IsZoomControlEnabled=false;
+   web.Settings.AreDevToolsEnabled=false;
+   web.Settings.AreBrowserAcceleratorKeysEnabled=false;
+   web.NewWindowRequested+=(a,b)=>{
+    b.Handled=true;
+    Uri link;
+    if(b.IsUserInitiated&&Uri.TryCreate(b.Uri,UriKind.Absolute,out link)&&link.Scheme==Uri.UriSchemeHttps){
+     try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(link.AbsoluteUri){UseShellExecute=true});}
+     catch(Exception ex){Error(ex.Message);}
+    }
+   };
+   string url=new Uri(root+"index.html").AbsoluteUri;
+   web.NavigationStarting+=(a,b)=>b.Cancel=b.Uri!=url;
+   web.WebMessageReceived+=Message;
+   web.Navigate(url);
+  }catch(Exception ex){Error(ex.ToString());}
+ }
+ void Send(string msg){view.CoreWebView2.PostWebMessageAsString(msg);}
+ async Task LoadSave(string path,bool usb=false){
+  var f=new FileInfo(path);
+  if(f.Length>32000000||f.Name.EndsWith(".sav")==false)throw new IOException("Ожидается progress.sav");
+  var bytes=await Task.Run(()=>File.ReadAllBytes(path));
+  string fp=Path.Combine(f.DirectoryName,"footprint.sav"),trail="";
+  if(File.Exists(fp)&&new FileInfo(fp).Length<=1000000)trail=Convert.ToBase64String(File.ReadAllBytes(fp));
+  Send((usb?"usbSave":"sav")+new DateTimeOffset(f.LastWriteTimeUtc).ToUnixTimeMilliseconds()+"|"+Convert.ToBase64String(bytes)+"|"+trail);
+ }
+ readonly List<object> trailFiles=new List<object>();
+ readonly List<object> slots=new List<object>();
+ readonly List<string> localSlots=new List<string>();
+ bool scanning;
+ int stage;
+ void FindSlots(dynamic folder,int depth,string name,List<string> names,bool inGame=false){
+  if(depth>7||names.Count>=80)return;
+  stage=Math.Max(stage,depth==0?1:2);
+  var children=folder.Items();
+  if(inGame)stage=Math.Max(stage,children.Count==0?4:5);
+  foreach(dynamic child in children){
+   string n=child.Name;
+   if(child.IsFolder){
+    if(depth==0&&!n.StartsWith("7")&&!n.Contains("Saves"))continue;
+    string lower=n.ToLowerInvariant();
+    if(depth==1&&!lower.Contains("account")&&!n.Contains("Аккаунт")&&lower!="installed games")continue;
+    bool game=lower.Contains("tears of the kingdom")||lower.Contains("0100f2c0115b6000");
+    if(!inGame&&depth>=2){
+     stage=Math.Max(stage,3);
+     if(!game&&(name.EndsWith(" / Installed games",StringComparison.OrdinalIgnoreCase)||depth>=3))continue;
+    }
+    FindSlots(child.GetFolder,depth+1,name+" / "+n,names,inGame||game);
+   }else if(inGame&&n=="progress.sav"){
+    names.Add(name);slots.Add(child);
+    object trail=null;
+    foreach(dynamic entry in folder.Items())if(entry.Name=="footprint.sav"){trail=entry;break;}
+    trailFiles.Add(trail);
+   }
+  }
+ }
+ async Task ReadMtp(int slot){
+  dynamic sh=Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application"));
+  if(slot==-1){
+   slots.Clear();trailFiles.Clear();localSlots.Clear();var names=new List<string>();
+   for(int attempt=0;attempt<3;attempt++){
+    Send("usbScan"+(attempt+1));
+    if(attempt>0)await Task.Delay(900*attempt);
+    stage=0;
+    try{
+     foreach(dynamic item in sh.NameSpace(17).Items()){
+      string label=item.Name.ToLowerInvariant();
+      if(item.IsFolder&&(label.Contains("switch")||label.Contains("dbi")))FindSlots(item.GetFolder,0,item.Name,names,false);
+     }
+    }catch(System.Runtime.InteropServices.COMException){
+     stage=6;names.Clear();slots.Clear();trailFiles.Clear();
+    }
+    if(names.Count!=0)break;
+   }
+   if(names.Count==0){
+    if(mtpTest)Error("DBI stage "+stage);
+    else Send("usbError"+stage);
+    return;
+   }
+   for(int i=0;i<names.Count;i++){
+    Send("usbProgress"+(i+1)+"/"+names.Count);
+    try{
+     var path=await CopySlot(i);localSlots.Add(path);
+     uint time=0;
+     using(var br=new BinaryReader(File.OpenRead(path))){
+      br.BaseStream.Position=40;
+      while(br.BaseStream.Position+8<=br.BaseStream.Length){
+       uint key=br.ReadUInt32(),v=br.ReadUInt32();
+       if(key==0xa3db7114)break;
+       if(key==0xe573f564){time=v;break;}
+      }
+     }
+     names[i]=time.ToString()+"|"+names[i];
+    }catch(Exception){if(localSlots.Count<=i)localSlots.Add(null);names[i]="0|"+names[i];}
+   }
+   if(localSlots.All(x=>x==null)){Send("usbError7");return;}
+   Send("mtp"+String.Join("\n",names));return;
+  }
+  if(slot<0||slot>=slots.Count){Send("usbError5");return;}
+  var chosen=localSlots[slot]??await CopySlot(slot);
+  string target=Path.GetDirectoryName(chosen);
+  if(trailFiles[slot]!=null&&!File.Exists(Path.Combine(target,"footprint.sav"))){
+   try{await CopyMtpFile(target,trailFiles[slot],"footprint.sav");}catch(IOException){Send("noTrail");}
+  }
+  await LoadSave(chosen,true);
+ }
+ async Task<string> CopySlot(int slot){
+  dynamic sh=Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application"));
+  string dest=Directory.CreateDirectory(data+"USB-"+Guid.NewGuid().ToString("N")).FullName;
+  return await CopyMtpFile(dest,slots[slot],"progress.sav");
+ }
+ async Task<string> CopyMtpFile(string dest,object item,string filename){
+  dynamic sh=Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application"));
+  string path=Path.Combine(dest,filename);
+  dynamic file=item;long expected=Convert.ToInt64(file.Size);
+  if(expected>32000000)throw new IOException("progress.sav");
+  sh.NameSpace(dest).CopyHere(file,4|16|1024);
+  for(int n=0;n<100;n++){
+   await Task.Delay(300);
+   if(!File.Exists(path))continue;
+   long size=new FileInfo(path).Length;
+   if(size<56||expected>0&&size!=expected)continue;
+   try{using(var h=File.Open(path,FileMode.Open,FileAccess.Read,FileShare.None)){}}
+   catch(IOException){continue;}
+   await Task.Delay(350);
+   if(new FileInfo(path).Length==size)return path;
+  }
+  throw new IOException("DBI MTP timeout");
+ }
+ async void Message(object sender,CoreWebView2WebMessageReceivedEventArgs e){
+  try{
+   string s=e.TryGetWebMessageAsString();
+   if(s.StartsWith("lan:")){
+    try{
+     if(server==null)server=new ProfileServer(data,msg=>{
+      if(!IsDisposed&&IsHandleCreated)BeginInvoke(new Action(()=>Send(msg)));
+     });
+     server.Command(s.Substring(4));
+     Send(server.Status());
+    }catch(Exception err){Send("lanFail"+err.Message);}
+    return;
+   }
+   if(s=="ready"){
+    string local=Path.Combine(root,"guides.json");
+    var versions=new DirectoryInfo(root).Parent;
+    string shared=versions!=null&&versions.Name=="Versions"&&versions.Parent!=null?Path.Combine(versions.Parent.FullName,"guides.json"):local;
+    foreach(string file in new[]{shared,local}.Distinct()){
+     if(!File.Exists(file))continue;
+     try{
+      string json=File.ReadAllText(file,Encoding.UTF8);
+      var parser=new System.Web.Script.Serialization.JavaScriptSerializer{MaxJsonLength=32000000};
+      if(!(parser.DeserializeObject(json) is Dictionary<string,object>))continue;
+      Send("guides"+json);break;
+     }catch(Exception){continue;}
+    }
+   }
+   if(s=="ready"&&mtpTest){Send("cfgMTPTEST");return;}
+   if(s=="ready")Send("cfg"+(test?"TEST"+(File.Exists(data+"fixture.json")?File.ReadAllText(data+"fixture.json"):""):File.Exists(state)?File.ReadAllText(state):""));
+   if(s.StartsWith("put")){
+    File.WriteAllText(state+".tmp",s.Substring(3),new UTF8Encoding(false));
+    if(File.Exists(state)) File.Replace(state+".tmp",state,state+".bak");else File.Move(state+".tmp",state);
+   }
+   if(s=="backup"&&File.Exists(state)) File.Copy(state,data+DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+".json");
+   if(s=="pin")TopMost=!TopMost;
+   if(s=="full"){
+    if(FormBorderStyle==FormBorderStyle.None){FormBorderStyle=FormBorderStyle.Sizable;WindowState=previous;}
+    else{previous=WindowState;WindowState=FormWindowState.Normal;FormBorderStyle=FormBorderStyle.None;WindowState=FormWindowState.Maximized;}
+   }
+   if(s.StartsWith("usb:")){
+    if(scanning){Send("usbError8");return;}
+    scanning=true;
+    try{await Task.Delay(100);await ReadMtp(Int32.Parse(s.Substring(4)));}
+    catch(Exception ex){if(test)Error(ex.Message);else Send("usbError6");}
+    finally{scanning=false;}
+   }
+   if(s=="sav"||s=="import"){
+    using(var d=new OpenFileDialog{Filter=s=="sav"?"Switch|*.sav":"Atlas|*.json;*.bak"}){
+     if(d.ShowDialog(this)!=DialogResult.OK)return;
+     if(s=="sav")await LoadSave(d.FileName);
+     else Send("imp"+File.ReadAllText(d.FileName));
+    }
+   }
+   if(s=="export")using(var d=new SaveFileDialog{Filter="Atlas|*.json",FileName="Hyrule.json"}){
+    if(d.ShowDialog(this)==DialogResult.OK&&Path.GetFullPath(d.FileName)!=state)File.Copy(state,d.FileName,true);
+   }
+   if(s=="stop"||s=="folder"){
+    if(watch!=null){watch.Dispose();watch=null;Send("off");}
+    if(s=="folder")using(var d=new FolderBrowserDialog()){
+     if(d.ShowDialog(this)!=DialogResult.OK)return;
+     watch=new FileSystemWatcher(d.SelectedPath,"progress.sav"){IncludeSubdirectories=true,SynchronizingObject=this};
+     FileSystemEventHandler changed=async(a,b)=>{
+      last=DateTime.UtcNow;var stamp=last;await Task.Delay(1700);
+      if(stamp==last&&watch==a)try{await LoadSave(b.FullPath);}catch(Exception ex){Error(ex.Message);}
+     };
+     watch.Changed+=changed;watch.Created+=changed;watch.Renamed+=(a,b)=>changed(a,b);
+     watch.EnableRaisingEvents=true;Send("dir"+d.SelectedPath);
+     var files=Directory.EnumerateFiles(d.SelectedPath,"progress.sav",SearchOption.AllDirectories).OrderByDescending(File.GetLastWriteTimeUtc).ToArray();
+     if(files.Length>0)await LoadSave(files[0]);
+    }
+   }
+   if(s.StartsWith("ftp:")){
+    Uri u=new Uri(s);IPAddress ip;
+    if(!IPAddress.TryParse(u.Host,out ip)||!u.AbsolutePath.EndsWith("/progress.sav")||u.UserInfo!="")throw new Exception("ftp://192.168.1.10:5000/…/progress.sav");
+    var a=ip.GetAddressBytes();
+    if(a.Length!=4||!(a[0]==10||a[0]==192&&a[1]==168||a[0]==172&&a[1]>=16&&a[1]<=31))throw new Exception("LAN only");
+    var req=(FtpWebRequest)WebRequest.Create(u);req.KeepAlive=false;req.Timeout=15000;
+    using(var res=await req.GetResponseAsync())using(var stream=res.GetResponseStream())using(var buf=new MemoryStream()){
+     byte[] block=new byte[65536];int n;
+     while((n=await stream.ReadAsync(block,0,block.Length))>0){buf.Write(block,0,n);if(buf.Length>32000000)throw new InvalidDataException();}
+     Send("sav0|"+Convert.ToBase64String(buf.ToArray()));
+    }
+   }
+   if(test&&s.StartsWith("error"))Error(s);
+   if(mtpTest&&s.StartsWith("report")){File.WriteAllText(root+"Test/mtp-result.json",s.Substring(6));Close();}
+   if(test&&s=="passed"){
+    await Task.Delay(500);
+    using(var f=File.Create(root+"test.png"))await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,f);
+    Close();
+   }
+  }catch(Exception ex){Error(ex.Message);}
+ }
+}
+
