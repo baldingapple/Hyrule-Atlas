@@ -12,10 +12,10 @@ const terrain = (() => {
      img.decoding = 'async'
      img.onload = () => { if(active.has(key)) draw() }
      img.onerror = () => {
-       if(!missing.size) toast(tr('Нет части карты. Проверь папку tiles.|Map tile missing. Check the tiles folder.'))
+       if(!missing.size) toast(tr('Нет части карты. Проверьте карту в центре обновлений.|Map tile missing. Check the tiles folder.'))
        missing.add(key)
      }
-     img.src = 'tiles/'+key+'.jpg'
+     img.src = 'https://tiles.atlas.invalid/'+mapHash+'/tiles/'+key+'.jpg'
    }
    cache.set(key,img)
    return img
@@ -35,6 +35,7 @@ const terrain = (() => {
    }
  }
  function render(c){
+   if(!mapHash)return
    const target=level()
    active=new Set()
    const fallback=new Set()
@@ -74,5 +75,6 @@ const terrain = (() => {
  }
  return {render,ready,level}
 })()
+
 
 

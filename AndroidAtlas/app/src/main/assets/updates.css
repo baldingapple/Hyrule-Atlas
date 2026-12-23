@@ -1,0 +1,39 @@
+:root{color-scheme:dark;font:15px/1.45 system-ui,sans-serif;background:#101e23;color:#f2f4ee}
+*{box-sizing:border-box}
+body{margin:0}
+main{max-width:640px;margin:auto;padding:20px 16px 48px}
+header,#commands,#source,.buttons,.line{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,.line{justify-content:space-between}
+small{font-size:11px;letter-spacing:2px;color:#76e3ca}
+h1,h2{font-family:Georgia,serif;color:#e7c483;line-height:1.2}
+h1{font-size:24px;margin:6px 0}
+h2{font-size:20px;margin:0}
+p{color:#b4cacb;margin:10px 0 14px}
+button{color:inherit;font:inherit;background:#20383e;border:1px solid #38585b;border-radius:10px;min-height:44px;padding:8px 12px}
+button:disabled{opacity:.55}
+#source{border-radius:14px;background:#1a3035;gap:0;padding:4px}
+#source button{flex:1;background:none;border:0}
+#source [aria-pressed=true],button.primary{color:#0e2527;background:#76e3ca;font-weight:600}
+#feedback{position:sticky;top:0;background:#101e23;color:#8ce9d3;overflow-wrap:anywhere;padding:10px 0}
+progress{width:100%;accent-color:#76e3ca}
+article{border-top:1px solid #31464a;padding:18px 0}
+article p{font-size:14px}
+.line span{font-variant-numeric:tabular-nums;color:#aac6c5}
+.buttons button{font-size:14px}
+button.remove{color:#ffbcb0;background:none}
+[hidden]{display:none!important}
+body.intro{background:#0b1c22}
+#welcome{background:linear-gradient(180deg,#06172130 0%,#05171c22 28%,#061820cf 50%,#08191ff5 85%),url(horizon.svg) center top / cover no-repeat;min-height:100dvh;display:flex;align-items:end;justify-content:center;padding:clamp(120px,32dvh,400px) 20px 4dvh;box-sizing:border-box}
+.welcomeCard{width:min(100%,400px);background:#102329ee;border:1px solid #c3cfab54;border-radius:26px;padding:0 20px 14px;text-align:center;box-shadow:0 10px 40px #05131a66}
+.seal{width:64px;height:64px;box-sizing:border-box;padding:12px;border:2px solid #e7c483;color:#82f7d6;border-radius:50%;background:#102229;margin:-32px auto 16px}
+.welcomeCard h1{font-size:clamp(24px,6.8vw,32px);margin-bottom:20px}
+.welcomeCard button{width:100%;margin-top:10px}
+.welcomeCard .quiet{border:none;background:none;color:#b5cbc7}
+.languages,.icons{display:flex;gap:6px;margin-bottom:12px}
+.welcomeCard [aria-pressed=true]{border-color:#76e3ca;background:#194743;color:#8effdf}
+.welcomeCard label{text-align:left;display:block;color:#cadad5}
+.welcomeCard input{display:block;width:100%;box-sizing:border-box;margin:6px 0;padding:13px;font:inherit;color:white;border:1px solid #527173;background:#0b1c21;border-radius:10px}
+.icons button{padding:5px;min-width:0}
+.icons svg{width:100%;max-width:28px;display:block;margin:auto}
+#existingName{display:block;overflow-wrap:anywhere;color:#89edda;font-size:20px}
+@media(orientation:landscape){#welcome{background-size:cover,65% auto;background-position:left top;justify-content:flex-end;padding:38px 4vw 12px}.welcomeCard{width:min(48%,400px)}}

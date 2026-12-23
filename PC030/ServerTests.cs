@@ -1,0 +1,79 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Web.Script.Serialization;
+using System.Net;
+using System.Net.Sockets;
+using System.Security.Authentication;
+using System.Net.Security;
+using System.Security.Cryptography;
+using System.Collections.Generic;
+sealed partial class ProfileServer {
+ static string ask(ProfileServer s,string method,string path,string credential,int expected,string extra=""){
+  var c=new TcpClient("127.0.0.1",((IPEndPoint)s.listener.LocalEndpoint).Port);
+  using(var tls=new SslStream(c.GetStream(),false,(sender,crt,chain,errors)=>Hex(SHA256.Create().ComputeHash(crt.GetRawCertData()))==s.fingerprint)){
+   tls.AuthenticateAsClient("127.0.0.1",null,SslProtocols.Tls12,false);
+   var data=method=="POST"?Json(new{code=credential}):"";
+   string msg=method+" /v1/"+path+" HTTP/1.1\r\nHost: localhost\r\n"+extra+"Content-Type: application/json\r\nContent-Length: "+data.Length+"\r\nAuthorization: Bearer "+credential+"\r\n\r\n"+data;
+   byte[] b=Encoding.UTF8.GetBytes(msg);tls.Write(b,0,b.Length);
+   string line=ReadLine(tls);Console.WriteLine(method+" "+path+" "+line);
+   if(!line.Contains(" "+expected+" "))throw new Exception(line);
+   int length=0;while((line=ReadLine(tls))!="")if(line.StartsWith("Content-Length:"))length=int.Parse(line.Substring(15));
+   return Encoding.UTF8.GetString(new BinaryReader(tls).ReadBytes(length));
+  }
+ }
+ static void Main(){
+  string dir=Directory.CreateDirectory("raw/net-"+Guid.NewGuid().ToString("N")).FullName+@"\";
+  string id=Guid.NewGuid().ToString(),key,fp;
+  File.WriteAllText(dir+"atlas.json",Json(new{profiles=new[]{new{syncId=id,name="Хайрул",test=new int[]{2,3}},new{syncId="another",name="secret",test=new int[]{6,7}}}}));
+  var res=new Resources(Path.GetFullPath("Versions/0.3.0/Test"));
+  string samples=Path.GetFullPath("raw/release-0.3.0/");
+  foreach(var k in Catalog.Names.Take(3))res.Install(k,Path.Combine(samples,Catalog.Files[Array.IndexOf(Catalog.Names,k)]));
+  if(res.Tile("tiles/sky/0/0_0.jpg")==null)throw new Exception("tile");
+  var tampered=File.ReadAllText(Path.Combine(samples,"manifest.json")).Replace("\"payload\":\"","\"payload\":\"AAAA");
+  try{Catalog.Read(Encoding.UTF8.GetBytes(tampered));throw new Exception("signature");}catch(InvalidDataException){}
+  res.Remove("guides");if(res.Installed("guides")!=null)throw new Exception();
+  res.Install("guides",Path.Combine(samples,"guides.json"));res.Dispose();
+  res=new Resources(Path.GetFullPath("Versions/0.3.0/Test"));res.Load();
+  using(var a=new ProfileServer(dir,null)){
+   a.resources=res;
+   a.Begin(IPAddress.Loopback,0,id);fp=a.fingerprint;
+   ask(a,"GET","profile","",401);
+   ask(a,"POST","pair","bad",401);
+   a.expires=DateTime.UtcNow.AddSeconds(-1);
+   ask(a,"POST","pair",a.code,401);a.Issue();
+   string code=a.code;
+   key=new JavaScriptSerializer().Deserialize<Dictionary<string,string>>(ask(a,"POST","pair",code,200))["token"];
+   ask(a,"POST","pair",code,401);
+   string got=ask(a,"GET","profile",key,200);
+   if(!got.Contains("Хайрул")||got.Contains("secret")||!got.Contains(id)||key.Length!=64)throw new Exception("profile");
+   ask(a,"GET","resources/map.zip","bad",401);
+   ask(a,"GET","resources/../atlas.json",key,403);
+   foreach(var f in new[]{"manifest.json","objects.json","guides.json"}){
+    string body=ask(a,"GET","resources/"+f,key,200);
+    if(body!=File.ReadAllText(Path.Combine(samples,f)))throw new Exception(f);
+   }
+   long size=res.Installed("map").size;
+   if(ask(a,"GET","resources/map.zip",key,206,"Range: bytes="+(size-16)+"-\r\n").Length!=16)throw new Exception("Range");
+   ask(a,"GET","resources/map.zip",key,416,"Range: bytes="+size+"-\r\n");
+   ask(a,"POST","profile",key,403);a.Command("stop");
+  }
+  using(var a=new ProfileServer(dir,null)){
+   a.Begin(IPAddress.Loopback,0,id);if(fp!=a.fingerprint)throw new Exception("pin");
+   ask(a,"GET","profile",key,200);a.Command("revoke");ask(a,"GET","profile",key,401);
+  }
+  string zip=Path.GetFullPath("Versions/Hyrule-Atlas-Windows.zip");
+  if(File.Exists(zip)){
+   var p=new Package{size=new FileInfo(zip).Length,sha256=Hex(SHA256.Create().ComputeHash(File.ReadAllBytes(zip)))};
+   Update.Stage(zip,p,dir+"stage");
+   File.WriteAllText(dir+"Atlas.exe","old");
+   Update.ReplaceFiles(dir,dir+"stage",dir+"backup");
+   if(new FileInfo(dir+"Atlas.exe").Length<10000)throw new Exception("replace");
+   Update.ReplaceFiles(dir,dir+"backup",dir+"failed");
+   if(File.ReadAllText(dir+"Atlas.exe")!="old"||!File.Exists(dir+"atlas.json"))throw new Exception("rollback");
+   Console.WriteLine("Staging and rollback OK");
+  }
+  Console.WriteLine("OK");
+ }
+}

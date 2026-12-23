@@ -25,6 +25,11 @@ try {
   window.confirm=()=>true
   send(fresh('Другой'),'next')
   verify(P.name==='Другой' && !P.done.a,'switch')
+  P.name='Локальный'; P.localStyle=true; P.avatar='leaf'
+  const renamed=fresh('ПК'); renamed.avatar='sword'; renamed.done.other=true
+  send(renamed,'next')
+  verify(P.avatar==='leaf' && P.name==='Локальный' && db.remote.id==='next' && P.done.other,'local identity')
   localStorage.removeItem('atlas')
   document.body.dataset.result += ' SYNC_OK'
 } catch(e) { document.body.dataset.result = 'FAIL '+String(e) }
+

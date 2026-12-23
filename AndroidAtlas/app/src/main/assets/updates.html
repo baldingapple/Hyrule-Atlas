@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'">
+<title>Центр обновлений</title>
+<link rel="stylesheet" href="updates.css"></head>
+<body>
+<section id="welcome" hidden></section><main id="center" hidden>
+<header><div><small>АТЛАС ХАЙРУЛА</small><h1>Центр обновлений</h1></div><button id="back">К карте</button></header>
+<p id="intro">Выберите нужные файлы. Установленные компоненты доступны без сети. Профиль хранится отдельно.</p>
+<div id="source"><button data-source="github">GitHub</button><button data-source="local">Файлы</button><button data-source="pc">С ПК</button></div>
+<p id="help"></p>
+<div id="commands"></div>
+<div id="feedback" aria-live="polite"><div id="status"></div><progress hidden></progress><button id="pause" hidden>Пауза</button></div>
+<section id="components"></section>
+</main><script src="avatars.js"></script><script src="snapshot.js"></script><script src="welcome.js"></script><script src="updates.js"></script></body></html>
+
+

@@ -30,6 +30,29 @@ public class MainActivity extends ComponentActivity {
         ((android.view.View)map.getParent()).requestApplyInsets();
     }
     private WebView map;
+    private Updates updates;
+    private final OnBackPressedCallback leaveCenter = new OnBackPressedCallback(false) {
+        @Override public void handleOnBackPressed() {
+            if(updates.hasMap()) page(false); else finish();
+        }
+    };
+    void webEdit() {
+        leaveCenter.setEnabled(true);
+        map.loadUrl("file:///android_asset/updates.html#edit");
+    }
+    void page(boolean center) {
+        leaveCenter.setEnabled(center);
+        map.loadUrl("file:///android_asset/"+(center?"updates":"index")+".html");
+    }
+    void script(String js) {
+        runOnUiThread(()->{
+            if(!isDestroyed() && !isFinishing())map.evaluateJavascript(js,null);
+        });
+    }
+    private void beforeResources() {
+        leaveCenter.setEnabled(true);
+        map.loadUrl("file:///android_asset/updates.html#start");
+    }
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -43,6 +66,10 @@ public class MainActivity extends ComponentActivity {
         settings.setDomStorageEnabled(true);
         map.setWebChromeClient(new WebChromeClient());
         map.setWebViewClient(new WebViewClient() {
+            @Override public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                if ("https".equals(request.getUrl().getScheme())) return updates.tile(request.getUrl());
+                return null;
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 android.net.Uri uri=request.getUrl();
                 if (request.hasGesture() && request.isForMainFrame() && "https".equals(uri.getScheme())) {
@@ -53,7 +80,16 @@ public class MainActivity extends ComponentActivity {
             }
         });
         map.addJavascriptInterface(new Bridge(),"AtlasPc");
-        map.loadUrl("file:///android_asset/index.html");
+        try {
+            updates=new Updates(this);
+            getOnBackPressedDispatcher().addCallback(this,leaveCenter);
+            map.addJavascriptInterface(updates,"AtlasUpdates");
+            beforeResources();
+            updates.startup();
+        } catch(Exception e){
+            android.util.Log.e("Atlas","Local update configuration",e);
+            map.loadData("Update configuration unavailable","text/plain","UTF-8");
+        }
     }
 
     private final java.util.concurrent.ExecutorService worker =
@@ -132,6 +168,10 @@ public class MainActivity extends ComponentActivity {
 
     @Override protected void onActivityResult(int requestCode,int resultCode,android.content.Intent data) {
         super.onActivityResult(requestCode,resultCode,data);
+        if (requestCode==103) {
+            if(resultCode==RESULT_OK && data!=null)updates.picked(data.getData());
+            return;
+        }
         if (requestCode!=101 && requestCode!=102) return;
         if (resultCode!=RESULT_OK || data==null) {
             String error = data==null ? null : data.getStringExtra("error");
@@ -171,11 +211,15 @@ public class MainActivity extends ComponentActivity {
         } catch (Exception e) { result("error","Не удалось прочитать изображение."); }
     }
     @Override protected void onDestroy() {
+        if(updates!=null)updates.close();
         worker.shutdownNow();
         map.destroy();
         super.onDestroy();
     }
 }
+
+
+
 
 
 

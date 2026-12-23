@@ -31,6 +31,15 @@ AndroidAtlas/guides-draft.js
 AndroidAtlas/screenshots/
 /Versions/0.1.9/
 /Versions/0.1.10/
+/Versions/0.3.0/
+/PC030/Clean/
+/PC030/DownloadCheck/
+/PC030/InstalledTest/
+/PC030/Resources-backup-*/
+/PC030/TlsBuild/
+/PC030/build-tls.ps1
+/PC030/Data/
+/PC030/Test/
 
 # Keep the current desktop sources and the tile set used by Gradle.
 /Versions/0.1/

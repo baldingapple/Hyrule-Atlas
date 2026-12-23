@@ -19,6 +19,8 @@
   }
   function mobileLayout() {
     document.querySelector('[data-a=full]').setAttribute('aria-label',tr('На весь экран|Full screen'))
+    const logo = document.querySelector("#head .logo")
+    if (logo) logo.outerHTML = avatarSvg(P.avatar).replace("<svg ",'<svg class="logo" ')
     const search = $('#search')
     search.placeholder = tr('Поиск или X, Y|Search or X, Y')
     search.setAttribute('aria-label',search.placeholder)
@@ -177,6 +179,7 @@
   for (const type of ['pointerdown','pointermove','pointerup','pointercancel'])
     cv.addEventListener(type, pinch, true)
 })()
+
 
 
 

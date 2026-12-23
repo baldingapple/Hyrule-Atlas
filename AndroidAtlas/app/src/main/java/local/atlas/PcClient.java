@@ -65,8 +65,14 @@ final class PcClient {
 
     JSONObject profile(String token) throws Exception { return request(false,hexKey(token)); }
 
-    private JSONObject request(boolean pairing, String key) throws Exception {
-        URL url = new URL("https", host, port, pairing ? "/v1/pair" : "/v1/profile");
+    HttpsURLConnection resource(String name, String token) throws Exception {
+        HttpsURLConnection c = connection("/v1/resources/"+name);
+        c.setRequestProperty("Authorization","Bearer "+hexKey(token));
+        return c;
+    }
+
+    private HttpsURLConnection connection(String path) throws Exception {
+        URL url = new URL("https", host, port, path);
         HttpsURLConnection c = (HttpsURLConnection)url.openConnection(Proxy.NO_PROXY);
         try {
             c.setSSLSocketFactory(factory());
@@ -79,6 +85,13 @@ final class PcClient {
             c.setConnectTimeout(6000);
             c.setReadTimeout(12000);
             c.setRequestProperty("Connection","close");
+            return c;
+        } catch(Exception ex) { c.disconnect(); throw ex; }
+    }
+
+    private JSONObject request(boolean pairing, String key) throws Exception {
+        HttpsURLConnection c = connection(pairing ? "/v1/pair" : "/v1/profile");
+        try {
             if (pairing) {
                 c.setRequestMethod("POST");
                 c.setDoOutput(true);
@@ -102,3 +115,4 @@ final class PcClient {
         } finally { c.disconnect(); }
     }
 }
+

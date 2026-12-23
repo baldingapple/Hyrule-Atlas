@@ -2,7 +2,7 @@
 
 Офлайн-карта для **The Legend of Zelda: Tears of the Kingdom** на Windows и Android. Найдите пропущенное святилище, посмотрите, как попасть внутрь, и проверьте, где под ним находится корень в Глубинах. Искать можно по русскому или английскому названию и по координатам X и Y.
 
-**[Скачать для Windows · ZIP, 290 МБ](https://github.com/baldingapple/Hyrule-Atlas/releases/download/release-2/Hyrule-Atlas-0.1.11-HD.zip)** · **[Скачать для Android · APK, 294 МБ](https://github.com/baldingapple/Hyrule-Atlas/releases/download/release-2/Atlas-Android-0.2.3-dev.apk)** · [Все версии](https://github.com/baldingapple/Hyrule-Atlas/releases)
+**[Скачать для Windows · ZIP, 338 КБ](https://github.com/baldingapple/Hyrule-Atlas/releases/download/v0.3.0/Hyrule-Atlas-Windows.zip)** · **[Скачать для Android · APK, 4,52 МБ](https://github.com/baldingapple/Hyrule-Atlas/releases/download/v0.3.0/Hyrule-Atlas-Android.apk)** · [Все версии](https://github.com/baldingapple/Hyrule-Atlas/releases)
 
 ![Карта на ПК с открытой карточкой святилища Сон-Апано и подсказкой по прохождению](docs/screenshots/windows-map.png)
 
@@ -19,9 +19,13 @@
 
 ## Первый запуск
 
-**Windows x64 · 0.1.11 HD** — распакуйте ZIP целиком в папку, где можно сохранять файлы, и запустите `Atlas.exe`. Для работы нужен Microsoft Edge WebView2 Runtime. Нажмите Ctrl+F и введите `Сон-Апано` или `-1921, -358` на слое «Поверхность». Нажмите на значок святилища, чтобы открыть подсказку.
+**Карта устанавливается отдельно.** В версии 0.3.0 выберите язык и оформите профиль или пропустите этот шаг. В «Центре обновлений» загрузите HD-карту, объекты и гайды с GitHub (около 294 МБ один раз). Затем можно работать офлайн. Для ручной установки доступен [комплект ресурсов](https://github.com/baldingapple/Hyrule-Atlas/releases/tag/resources-1). На Android также можно получить данные с привязанного ПК по Wi-Fi.
 
-**Android 8.0 и новее · 0.2.3-dev** — установите APK на телефон. Это тестовая сборка. Карта, поиск и подсказки работают без подключения к ПК. Для полноэкранного режима нажмите кнопку в правом верхнем углу карты. Чтобы вернуть панели, используйте системное действие «Назад».
+При переходе с предыдущей версии [прочитайте инструкцию по переносу профиля](https://github.com/baldingapple/Hyrule-Atlas/releases/tag/v0.3.0).
+
+**Windows x64 · 0.3.0** — распакуйте ZIP целиком в папку, где можно сохранять файлы, и запустите `Atlas.exe`. Для работы нужен Microsoft Edge WebView2 Runtime. Нажмите Ctrl+F и введите `Сон-Апано` или `-1921, -358` на слое «Поверхность». Нажмите на значок святилища, чтобы открыть подсказку.
+
+**Android 8.0 и новее · 0.3.0** — установите APK на телефон. Это тестовая сборка. Карта, поиск и подсказки работают без подключения к ПК. Для полноэкранного режима нажмите кнопку в правом верхнем углу карты. Чтобы вернуть панели, используйте системное действие «Назад».
 
 ## Как перенести прогресс на телефон
 
@@ -40,7 +44,7 @@
 
 </details>
 
-[Руководство для Windows](Versions/0.1.11/README.txt) · [История изменений](CHANGELOG.md)
+[Руководство для Windows](PC030/ui/README.txt) · [История изменений](CHANGELOG.md)
 
 Атлас Хайрула — неофициальный фанатский проект. Он не связан с Nintendo.
 
@@ -49,9 +53,11 @@
 <details>
 <summary>Windows и Android</summary>
 
+Обе сборки используют подписанный стартовый манифест. Сохраните [manifest.json из ресурсов 1.0.0](https://github.com/baldingapple/Hyrule-Atlas/releases/download/resources-1/manifest.json) в raw/release-0.3.0/ перед сборкой.
+
 ### Windows
 
-Исходники приложения находятся в `Host.cs`, `ProfileServer.cs` и `Versions/0.1.11/`. Для сборки нужны Windows x64, Windows PowerShell, компилятор .NET Framework и пакет Microsoft.Web.WebView2 версии 1.0.2903.40. Для запуска нужен WebView2 Runtime.
+Исходники приложения находятся в `PC030/`. Для сборки нужны Windows x64, Windows PowerShell, компилятор .NET Framework и пакет Microsoft.Web.WebView2 версии 1.0.2903.40. Для запуска нужен WebView2 Runtime.
 
 Из корня проекта в Windows PowerShell выполните команды для чистой копии репозитория.
 
@@ -59,8 +65,8 @@
 New-Item -ItemType Directory -Force raw
 Invoke-WebRequest -UseBasicParsing -Uri https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.2903.40/microsoft.web.webview2.1.0.2903.40.nupkg -OutFile raw/webview.zip
 Expand-Archive raw/webview.zip -DestinationPath raw/sdk
-./build.ps1
-./Versions/0.1.11/Atlas.exe
+./PC030/build.ps1
+./Versions/0.3.0/Atlas.exe
 ```
 
 ### Android
@@ -72,6 +78,6 @@ Set-Location AndroidAtlas
 ./gradlew.bat :app:assembleDebug
 ```
 
-Результат находится в `AndroidAtlas/app/build/outputs/apk/debug/`. Gradle берёт базовый интерфейс из `Atlas/`, карту из `Versions/0.1.6/tiles/` и подсказки из корневого `guides.json`. Обе версии используют готовые данные карты. Для обычной сборки запускать `prepare.cjs` не требуется. Его исходные материалы в `raw/` хранятся отдельно.
+Результат находится в `AndroidAtlas/app/build/outputs/apk/debug/`. Gradle берёт базовый интерфейс из `Atlas/`, публичный ключ из `docs/update-key.json` и стартовый манифест. Обе версии используют готовые данные карты. Для обычной сборки запускать `prepare.cjs` не требуется. Его исходные материалы в `raw/` хранятся отдельно.
 
 </details>

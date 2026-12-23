@@ -5,9 +5,11 @@ plugins {
 def web = tasks.register('prepareAtlas', Sync) {
     inputs.file(project.buildFile)
     from(rootProject.file('../Atlas')) {
-        include 'data.js', 'save.js', 'app.js', 'style.css'
+        include 'save.js', 'app.js', 'style.css'
     }
-    from(rootProject.file('../Versions/0.1.6')) { include 'tiles/**/*.jpg' }
+
+    from(rootProject.file('../docs')) { include 'update-key.json' }
+    from(rootProject.file('../raw/release-0.3.0')) { include 'manifest.json' }
     // Keep Android clusters anchored to world coordinates. Include the entire
     // edge cell so a member crossing the viewport cannot change its count.
     filteringCharset = 'UTF-8'
@@ -49,7 +51,7 @@ def web = tasks.register('prepareAtlas', Sync) {
                 .replace('hits.push(hit);c.globalAlpha=', 'if(x<-2*r||y<-2*r||x>W+2*r||y>H+2*r)continue;hits.push(hit);c.globalAlpha=')
         }
     }
-    into layout.buildDirectory.dir('generated/atlas')
+    into layout.buildDirectory.dir('generated/lite')
 }
 
 android {
@@ -63,10 +65,10 @@ android {
         applicationId 'local.atlas.viewer'
         minSdk 26
         targetSdk 36
-        versionCode 8
-        versionName '0.2.3-dev'
+        versionCode 9
+        versionName '0.3.0'
     }
-    sourceSets.main.assets.srcDir layout.buildDirectory.dir('generated/atlas')
+    sourceSets.main.assets.srcDir layout.buildDirectory.dir('generated/lite')
 }
 tasks.named('preBuild').configure { dependsOn web }
 dependencies {
@@ -76,31 +78,4 @@ dependencies {
     implementation 'androidx.camera:camera-lifecycle:1.4.2'
     implementation 'androidx.camera:camera-view:1.4.2'
 }
-
-
-
-
-
-
-
-
-// A separate task lets content updates reuse the HD tile build.
-def guideFile = rootProject.file('../guides.json')
-def guideDir = layout.buildDirectory.dir('generated/guides')
-def bundleGuides = tasks.register('bundleGuides') {
-    inputs.file(guideFile)
-    outputs.dir(guideDir)
-    doLast {
-        def data = new groovy.json.JsonSlurper().parse(guideFile, 'UTF-8')
-        if (!(data instanceof Map)) throw new GradleException('Expected guides keyed by object id')
-        def target = guideDir.get().file('guides.js').asFile
-        target.parentFile.mkdirs()
-        target.setText('const guides=' + groovy.json.JsonOutput.toJson(data) + ';', 'UTF-8')
-        logger.lifecycle("Bundled guides: " + data.size())
-    }
-}
-android.sourceSets.main.assets.srcDir guideDir
-tasks.named('preBuild').configure { dependsOn bundleGuides }
-
-
 

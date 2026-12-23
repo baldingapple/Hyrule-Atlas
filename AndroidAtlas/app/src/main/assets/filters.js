@@ -62,3 +62,30 @@
   }
   refresh()
 })()
+;(() => {
+  const desktopSettings=settings
+  settings=()=>{
+    desktopSettings()
+    const open=document.createElement('button')
+    open.className='primary fill'
+    open.textContent=tr('Центр обновлений|Update center')
+    open.onclick=()=>AtlasUpdates.screen(true)
+    const edit=document.createElement('button')
+    edit.className='fill'
+    edit.textContent=tr('Оформить профиль|Edit profile')+' · '+P.name
+    edit.onclick=()=>AtlasUpdates.edit()
+    dlg.querySelector('h2').after(edit,open)
+  }
+  window.updateNotice=message=>toast(message)
+  const notice=JSON.parse(AtlasUpdates.info()).notice
+  if(notice)toast(notice)
+  const original=action
+  action=value=>{
+    if(!records.length && ['journal','stats'].includes(value)){
+      toast(tr('Загрузите объекты в центре обновлений|Get the object data in Update center'))
+      return
+    }
+    original(value)
+  }
+})()
+
