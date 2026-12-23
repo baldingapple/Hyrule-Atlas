@@ -14,6 +14,9 @@ button:disabled{opacity:.55}
 #source{border-radius:14px;background:#1a3035;gap:0;padding:4px}
 #source button{flex:1;background:none;border:0}
 #source [aria-pressed=true],button.primary{color:#0e2527;background:#76e3ca;font-weight:600}
+#batch{margin-top:16px;text-align:center}
+#batch button{width:100%;min-height:50px;font-size:18px}
+#summary{margin-top:6px;color:#b4cacb;font-size:14px}
 #feedback{position:sticky;top:0;background:#101e23;color:#8ce9d3;overflow-wrap:anywhere;padding:10px 0}
 progress{width:100%;accent-color:#76e3ca}
 article{border-top:1px solid #31464a;padding:18px 0}

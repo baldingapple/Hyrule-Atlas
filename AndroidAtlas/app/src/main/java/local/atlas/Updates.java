@@ -26,7 +26,9 @@ final class Updates {
     private String zipName;
     private volatile long received,total;
     private volatile String importing;
-    private static final String VERSION="0.3.0";
+    private volatile String component="";
+    private volatile int step,count;
+    private static final String VERSION="0.3.1";
 
     Updates(MainActivity activity) throws Exception {
         owner=activity;
@@ -80,6 +82,8 @@ final class Updates {
         try {
             JSONObject result=new JSONObject().put("installed",store.state).put("catalog",store.catalog)
                 .put("version",VERSION).put("message",message).put("notice",notice).put("busy",running)
+                .put("pending",new JSONArray(store.pendingResources()))
+                .put("component",component).put("step",step).put("count",count)
                 .put("received",received).put("total",total).put("ready",hasMap());
             JSONObject partial=new JSONObject();
             for(String id:IDS)if(store.catalog.has(id))partial.put(id,store.part(id,store.catalog.getJSONObject(id)).length());
@@ -137,13 +141,30 @@ final class Updates {
     void picked(Uri uri){
         if(uri!=null&&importing!=null)run("download",importing,"local",uri,false);
     }
+    private void downloadAll(String source) throws Exception {
+        require("github".equals(source)||"pc".equals(source),"Выберите источник");
+        checkUpdates("pc".equals(source));
+        List<String> pending=store.pendingResources();
+        count=pending.size();
+        for(String next:pending){
+            require(!transfer.paused.get()&&!Thread.currentThread().isInterrupted(),"Приостановлено");
+            received=total=0;
+            step++;
+            component=next;
+            message="Подключение…";
+            refresh();
+            acquire(next,source,null);
+        }
+        message="Всё установлено";
+    }
     private synchronized void run(String action,String id,String source,Uri uri,boolean silent){
         if(running)return;
         running=true;received=total=0;message="";transfer=new Transfer();
         refresh();
         queue.execute(()->{
             try{
-                if("check".equals(action))checkUpdates("pc".equals(source));
+                if("all".equals(action))downloadAll(source);
+                else if("check".equals(action))checkUpdates("pc".equals(source));
                 else if("manifest".equals(id)){
                     require(uri!=null,"Выберите manifest.json");
                     store.update(read(owner.getContentResolver().openInputStream(uri),262144));
@@ -168,7 +189,7 @@ final class Updates {
                 message=silent?"Автопроверка недоступна. Локальные данные сохранены.":
                     (ex.getClass()==IOException.class?ex.getMessage():"Не удалось проверить или получить файл. Проверьте источник и подключение.");
             } finally {
-                running=false;transfer=null;
+                transfer=null;component="";step=count=0;running=false;
                 refresh();
                 if(silent&&!notice.isEmpty())owner.script("window.updateNotice?.("+JSONObject.quote(notice)+")");
             }

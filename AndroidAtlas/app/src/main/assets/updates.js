@@ -4,6 +4,7 @@ const L=profileStore.tr
 function translateStatus(value) {
   if(!profileStore.english()||!value)return value
   const messages={
+    'Всё установлено':'Everything is installed',
     'Приостановлено':'Paused','Проверка файла…':'Verifying file…','Компонент удалён.':'Component removed.',
     'Восстановлена предыдущая версия.':'Previous version restored.',
     'Данные проверены и установлены.':'Data verified and installed.',
@@ -45,15 +46,24 @@ function refreshUpdates(){
     progress.max=total;progress.value=received
     if(received<total)$('#status').textContent=size(received)+L(' из ',' of ')+size(total)+' · '+Math.floor(100*received/total)+'%'
   }
+  if(state.component)$('#status').textContent=state.step+'/'+state.count+' · '+names[state.component]+' · '+$('#status').textContent
   const canImport=localStorage.getItem('pc-import-requested')==='1'
-  const key=JSON.stringify([canImport,profileStore.english(),source,pc.paired(),installed,catalog,busy])
+  const key=JSON.stringify([canImport,profileStore.english(),source,pc.paired(),installed,catalog,busy,state.pending,busy?null:partial])
   if(key===last)return
   last=key
   for(const b of document.querySelectorAll('[data-source]'))b.setAttribute('aria-pressed',String(b.dataset.source===source))
   const local=source==='local', lan=source==='pc'
   $('#help').textContent=local?L('Для новой версии выберите подписанный manifest.json, затем каждый нужный файл. Для исходной версии манифест уже встроен.','For new versions, select the signed manifest.json first, then each file. The initial manifest is bundled.'):
     lan?L('Включите передачу на ПК в той же сети. Привязка не загружает профиль. Обновление APK доступно через GitHub и из файла.','Enable sharing on a PC on the same network. Pairing does not load a profile. Obtain APK updates from GitHub or a file.'):
-    L('Проверка получает только список версий. Для загрузки каждого файла нужно подтверждение.','Checking only retrieves the version list. Downloads require confirmation.')
+    L('Проверка получает только список версий. Выберите отдельные файлы или скачайте все ресурсы сразу.','Checking only retrieves the version list. Choose individual files or download all resources.')
+  const pending=state.pending??['map','objects','guides'].filter(id=>catalog[id]&&catalog[id].sha256!==installed[id]?.sha256)
+  const remaining=pending.reduce((n,id)=>n+Math.max(0,catalog[id].size-(partial[id]||0)),0)
+  const unpaired=lan&&!pc.paired()
+  $('#batch').hidden=local
+  $('#batch button').textContent=L('Скачать всё','Download all')
+  $('#summary').textContent=!pending.length?L('Всё установлено','Everything is installed'):
+    unpaired?L('Сначала привяжите ПК','Pair your PC first'):
+    L('Ресурсов для загрузки • ','Resources to download • ')+pending.length+' · '+size(remaining)
   $('#commands').innerHTML=local?button(L('Выбрать manifest.json','Select manifest.json'),'import'):
     lan&&!pc.paired()?button(L('Привязать ПК по QR','Pair via QR'),'scan')+button(L('QR из изображения','QR image'),'image'):
     button(L('Проверить обновления','Check for updates'),'check')+(lan?button(L('Сменить ПК','Change PC'),'scan'):'')
@@ -76,6 +86,7 @@ function refreshUpdates(){
       (partial[id]?L('<br>Загружено ','<br>Downloaded ')+size(partial[id]):'')+'</p><div class="buttons">'+actions+'</div></article>'
   }).join('')
   for(const b of document.querySelectorAll('[data-action],#back,[data-source]')) b.disabled=busy
+  $('#batch button').disabled=busy||unpaired||!pending.length
 }
 window.pcResult=(kind,text)=>{
   pairing=false;refreshUpdates()
@@ -102,12 +113,14 @@ $('#back').onclick=()=>api.screen(false)
 $('#pause').onclick=()=>api.pause()
 document.addEventListener('click',e=>{
   const {source:s,action,id}=e.target.dataset
+  if(e.target.disabled||pairing||JSON.parse(api.info()).busy)return
   if(s){source=s;refreshUpdates();return}
   if(!action)return
   if(action==='scan'||action==='image'||action==='fetch'){pairing=true;refreshUpdates();pc.request(action);return}
   const state=JSON.parse(api.info())
   const spec=state.catalog[id]
   const warning=api.metered()?L('Возможен расход мобильного трафика. ','Mobile data charges may apply. '):''
+  if(action==='all'&&warning&&!confirm(warning+L('Скачать все недостающие и обновлённые ресурсы?','Download all missing and updated resources?')))return
   if(action==='check'&&warning&&!confirm(warning+L('Проверить версии?','Check versions?')))return
   if(action==='download'&&!confirm(warning+L('Скачать ','Download ')+spec.file+' ('+size(spec.size)+')?'))return
   if(action==='remove'&&!confirm(L('Удалить компонент, резервную копию и недокачанный файл? Профиль сохранится.','Remove the component, backup and partial file? Your profile will be kept.')))return

@@ -24,18 +24,43 @@ sealed partial class ProfileServer {
   }
  }
  static void Main(){
-  string dir=Directory.CreateDirectory("raw/net-"+Guid.NewGuid().ToString("N")).FullName+@"\";
+  string dir=Directory.CreateDirectory("PC030/net-"+Guid.NewGuid().ToString("N")).FullName+@"\";
   string id=Guid.NewGuid().ToString(),key,fp;
   File.WriteAllText(dir+"atlas.json",Json(new{profiles=new[]{new{syncId=id,name="Хайрул",test=new int[]{2,3}},new{syncId="another",name="secret",test=new int[]{6,7}}}}));
-  var res=new Resources(Path.GetFullPath("Versions/0.3.0/Test"));
+  var res=new Resources(dir);
   string samples=Path.GetFullPath("raw/release-0.3.0/");
-  foreach(var k in Catalog.Names.Take(3))res.Install(k,Path.Combine(samples,Catalog.Files[Array.IndexOf(Catalog.Names,k)]));
+  var stop=new System.Threading.CancellationTokenSource();
+  var order=new List<string>();
+  bool fail=true;long resumed=0;
+  res.remote.components["windows"]=new Package{version="9.0.0"};
+  res.fixture=(p,offset)=>{
+   if(p.file=="objects.json"&&fail)throw new IOException("test interruption");
+   if(p.file=="map.zip")resumed=offset;
+   var f=File.OpenRead(Path.Combine(samples,p.file));f.Position=offset;return f;
+  };
+  Action<string,int,int> begin=(k,i,n)=>order.Add(k);
+  res.progress=(phase,pos,total)=>{if(pos>=1048576)stop.Cancel();};
+  try{res.DownloadAll(stop.Token,begin);throw new Exception("cancel");}catch(OperationCanceledException){}
+  if(res.Installed("map")!=null)throw new Exception("partial activation");
+  res.progress=delegate{};order.Clear();
+  try{res.DownloadAll(System.Threading.CancellationToken.None,begin);throw new Exception("error");}catch(IOException){}
+  if(resumed<=0||res.Installed("map")==null||string.Join(",",order)!="map,objects")throw new Exception("resume");
+  fail=false;order.Clear();
+  res.DownloadAll(System.Threading.CancellationToken.None,begin);
+  if(string.Join(",",order)!="objects,guides")throw new Exception("retry");
+  order.Clear();res.DownloadAll(System.Threading.CancellationToken.None,begin);
+  if(order.Count!=0)throw new Exception("duplicate");
+  res.Installed("guides").version="0.9.9";
+  res.remote=Catalog.Read(File.ReadAllBytes(Path.Combine(samples,"manifest.json")));
+  res.DownloadAll(System.Threading.CancellationToken.None,begin);
+  if(string.Join(",",order)!="guides")throw new Exception("outdated");
+  Console.WriteLine("Queue OK, resumed at "+resumed);
   if(res.Tile("tiles/sky/0/0_0.jpg")==null)throw new Exception("tile");
   var tampered=File.ReadAllText(Path.Combine(samples,"manifest.json")).Replace("\"payload\":\"","\"payload\":\"AAAA");
   try{Catalog.Read(Encoding.UTF8.GetBytes(tampered));throw new Exception("signature");}catch(InvalidDataException){}
   res.Remove("guides");if(res.Installed("guides")!=null)throw new Exception();
   res.Install("guides",Path.Combine(samples,"guides.json"));res.Dispose();
-  res=new Resources(Path.GetFullPath("Versions/0.3.0/Test"));res.Load();
+  res=new Resources(dir);res.Load();
   using(var a=new ProfileServer(dir,null)){
    a.resources=res;
    a.Begin(IPAddress.Loopback,0,id);fp=a.fingerprint;

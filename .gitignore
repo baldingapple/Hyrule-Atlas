@@ -32,9 +32,12 @@ AndroidAtlas/screenshots/
 /Versions/0.1.9/
 /Versions/0.1.10/
 /Versions/0.3.0/
+/Versions/0.3.1/
 /PC030/Clean/
 /PC030/DownloadCheck/
 /PC030/InstalledTest/
+/PC030/Ui031/
+/PC030/net-*/
 /PC030/Resources-backup-*/
 /PC030/TlsBuild/
 /PC030/build-tls.ps1

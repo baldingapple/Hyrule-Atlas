@@ -2,16 +2,16 @@
 
 Интерактивная карта **The Legend of Zelda: Tears of the Kingdom** для Windows и Android. Найдите святилище по координатам, откройте подсказку и одним нажатием перейдите к связанному корню в Глубинах. После загрузки данных карта и подсказки работают без интернета.
 
-## Скачать 0.3.0
+## Скачать 0.3.1
 
 | Платформа | Установочный файл | Первый запуск |
 |---|---|---|
-| Windows x64 | [Скачать ZIP · 338 КБ](https://github.com/baldingapple/Hyrule-Atlas/releases/download/v0.3.0/Hyrule-Atlas-Windows.zip) | Распакуйте архив целиком и запустите `Atlas.exe`. Нужен Microsoft Edge WebView2 Runtime. |
-| Android 8.0 и новее | [Скачать APK · 4,52 МБ](https://github.com/baldingapple/Hyrule-Atlas/releases/download/v0.3.0/Hyrule-Atlas-Android.apk) | Установите тестовую сборку на телефон. Компьютер для работы с картой не нужен. |
+| Windows x64 | [Скачать ZIP](https://github.com/baldingapple/Hyrule-Atlas/releases/download/v0.3.1/Hyrule-Atlas-Windows.zip) | Распакуйте архив целиком и запустите `Atlas.exe`. Нужен Microsoft Edge WebView2 Runtime. |
+| Android 8.0 и новее | [Скачать APK](https://github.com/baldingapple/Hyrule-Atlas/releases/download/v0.3.1/Hyrule-Atlas-Android.apk) | Установите тестовую сборку на телефон. Компьютер для работы с картой не нужен. |
 
-**Карта, объекты и гайды загружаются отдельно.** Полный комплект весит около 294 МБ. Установите его один раз через «Центр обновлений». При выходе новой версии приложения уже установленную карту можно сохранить.
+**При первом запуске откройте «Центр обновлений» и нажмите «Скачать всё».** Атлас установит HD-карту, объекты с заданиями и гайды. Полный комплект занимает около 294 МБ для загрузки. Если карта уже установлена и актуальна, скачивать её повторно не придётся.
 
-[Что нового в 0.3.0](https://github.com/baldingapple/Hyrule-Atlas/releases/tag/v0.3.0) · [Ресурсы для установки без интернета](https://github.com/baldingapple/Hyrule-Atlas/releases/tag/resources-1) · [Все версии](https://github.com/baldingapple/Hyrule-Atlas/releases)
+[Что нового в 0.3.1](https://github.com/baldingapple/Hyrule-Atlas/releases/tag/v0.3.1) · [Ресурсы для установки без интернета](https://github.com/baldingapple/Hyrule-Atlas/releases/tag/resources-1) · [Все версии](https://github.com/baldingapple/Hyrule-Atlas/releases)
 
 ![Карта Центрального Хайрула в Windows с фильтрами объектов и переключателем слоёв](docs/screenshots/0.3.0/windows-map.png)
 
@@ -30,7 +30,7 @@
 |:---:|:---:|:---:|
 | ![Выбор русского или английского языка](docs/screenshots/0.3.0/android-language.png) | ![Выбор имени и одного из шести значков профиля](docs/screenshots/0.3.0/android-profile.png) | ![Центр обновлений с загрузкой карты, объектов и гайдов](docs/screenshots/0.3.0/android-updates.png) |
 
-Имя и значок можно выбрать позже в настройках. В «Центре обновлений» откройте **GitHub** и скачайте HD-карту, объекты с заданиями и гайды. Если комплект уже есть на компьютере, выберите **С ПК**. Передача карты и синхронизация прогресса запускаются отдельно.
+Имя и значок можно выбрать позже в настройках. В «Центре обновлений» откройте **GitHub** или **С ПК**, затем нажмите **Скачать всё**. Для передачи с компьютера сначала привяжите телефон. Передача карты и синхронизация прогресса запускаются отдельно.
 
 <details>
 <summary>Как установить ресурсы из файлов без интернета</summary>
@@ -45,11 +45,13 @@
 
 | Настройка профиля | Центр обновлений |
 |:---:|:---:|
-| [![Выбор значка и имени профиля на ПК](docs/screenshots/0.3.0/windows-profile.png)](docs/screenshots/0.3.0/windows-profile.png) | [![Версии установленных компонентов и кнопки восстановления на ПК](docs/screenshots/0.3.0/windows-updates.png)](docs/screenshots/0.3.0/windows-updates.png) |
+| [![Выбор значка и имени профиля на ПК](docs/screenshots/0.3.0/windows-profile.png)](docs/screenshots/0.3.0/windows-profile.png) | [![Версии установленных компонентов и кнопки восстановления на ПК](docs/screenshots/0.3.1/windows-updates.png)](docs/screenshots/0.3.1/windows-updates.png) |
 
 При запуске атлас проверяет доступные версии. В **Настройках → Центре обновлений** можно скачать обновление, продолжить прерванную загрузку или восстановить отдельный компонент.
 
-**Переход с предыдущей версии.** На ПК закройте старое приложение. Распакуйте 0.3.0 в новую папку и перед первым запуском скопируйте туда прежнюю папку `Profiles` рядом с `Atlas.exe`. Начиная с 0.3.0 сохраняйте при переносе папку `Data`. На Android установите APK поверх предыдущей версии без очистки данных. На обоих устройствах при переходе со старых сборок нужно один раз установить ресурсы отдельно.
+**Обновление с 0.3.0.** В «Центре обновлений» проверьте наличие обновлений и выберите само приложение. При ручном переносе на ПК закройте атлас и перенесите папку `Data` рядом с новым `Atlas.exe`. На Android установите APK поверх предыдущей версии без очистки данных.
+
+Если у вас Windows 0.1.11, перед первым запуском скопируйте прежнюю папку `Profiles` рядом с новым `Atlas.exe`. При переходе со сборок старше 0.3.0 установите ресурсы один раз через «Скачать всё».
 
 ## Как перенести прогресс на телефон
 
@@ -81,7 +83,7 @@ New-Item -ItemType Directory -Force raw
 Invoke-WebRequest -UseBasicParsing -Uri https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/1.0.2903.40/microsoft.web.webview2.1.0.2903.40.nupkg -OutFile raw/webview.zip
 Expand-Archive raw/webview.zip -DestinationPath raw/sdk
 ./PC030/build.ps1
-./Versions/0.3.0/Atlas.exe
+./Versions/0.3.1/Atlas.exe
 ```
 
 ### Android

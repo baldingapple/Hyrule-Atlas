@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Web.WebView2.Core;
 
+[assembly:System.Reflection.AssemblyVersion("0.3.1.0")]
 partial class Atlas : Form {
  ProfileServer server;
  readonly WebView2 view = new WebView2();
@@ -86,7 +87,7 @@ partial class Atlas : Form {
   try{
    data=Directory.CreateDirectory(root+(test?"Test":"Data")).FullName+@"\";
    store=new Resources(data);
-   store.progress=(phase,n,total)=>{if(!IsDisposed&&IsHandleCreated)BeginInvoke(new Action(()=>Send("upProgress"+Resources.Json(new{phase,n,total}))));};
+   store.progress=(phase,n,total)=>{var key=currentKey;int step=currentStep,count=currentCount;if(!IsDisposed&&IsHandleCreated)BeginInvoke(new Action(()=>Send("upProgress"+Resources.Json(new{phase,n,total,key,step,count}))));};
    await Task.Run(()=>store.Load());
    state=data+"atlas.json";
    if(!test&&!File.Exists(state)&&File.Exists(root+"Profiles/atlas.json")){

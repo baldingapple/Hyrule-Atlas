@@ -90,6 +90,15 @@ final class ResourceStore {
         require(hash.matches("[a-f0-9]{64}"),"Ошибка индекса");
         return new File(root,(id.equals("android")?"apk/":"")+hash+(id.equals("android")?".apk":".data"));
     }
+    List<String> pendingResources() throws Exception {
+        List<String> pending=new ArrayList<>();
+        for(String id:new String[]{"map","objects","guides"}) {
+            JSONObject target=catalog.getJSONObject(id);
+            if(active(id)==null || !target.getString("sha256").equals(state.getJSONObject(id).getString("sha256")))
+                pending.add(id);
+        }
+        return pending;
+    }
     File active(String id) throws Exception {
         JSONObject spec=state.optJSONObject(id);
         if(spec==null)return null;

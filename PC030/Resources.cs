@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Threading;
 using System.Linq;
 using System.Net;
 using System.Text;
@@ -45,10 +46,10 @@ class Catalog {
  }
 }
 sealed class Resources : IDisposable {
- public const string VersionName="0.3.0";
+ public const string VersionName="0.3.1";
  readonly string dir;
  public readonly string Home;
- public Catalog remote;
+ public volatile Catalog remote;
  readonly object gate=new object();
  readonly Dictionary<string,Catalog> active=new Dictionary<string,Catalog>();
  ZipArchive tiles;
@@ -138,18 +139,20 @@ sealed class Resources : IDisposable {
   if(!Catalog.Names.Take(3).Contains(k))throw new InvalidOperationException();
   Activate(k,Catalog.Read(File.ReadAllBytes(Pointer(k,true))),true);
  }
- static HttpWebResponse Fetch(string url,long offset,int hops=0){
+ static HttpWebResponse Fetch(string url,long offset,CancellationToken cancel=default(CancellationToken),int hops=0){
+  cancel.ThrowIfCancellationRequested();
   ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
   var req=(HttpWebRequest)WebRequest.Create(url);req.UserAgent="HyruleAtlas/"+VersionName;
   req.Timeout=30000;req.ReadWriteTimeout=60000;req.AllowAutoRedirect=false;
   if(offset>0)req.AddRange(offset);
-  var res=(HttpWebResponse)req.GetResponse();
+  HttpWebResponse res;
+  using(cancel.Register(req.Abort))res=(HttpWebResponse)req.GetResponse();
   if((int)res.StatusCode>=300&&(int)res.StatusCode<400){
    var next=new Uri(req.RequestUri,res.Headers["Location"]);res.Dispose();
    bool release=next.AbsoluteUri.StartsWith(Catalog.Repo+"download/",StringComparison.Ordinal);
    bool asset=next.Host.EndsWith(".githubusercontent.com",StringComparison.OrdinalIgnoreCase);
    if(hops>=4||next.Scheme!="https"||!next.IsDefaultPort||next.UserInfo.Length!=0||!(release||asset))throw new InvalidDataException();
-   return Fetch(next.AbsoluteUri,offset,hops+1);
+   return Fetch(next.AbsoluteUri,offset,cancel,hops+1);
   }
   return res;
  }
@@ -171,9 +174,24 @@ sealed class Resources : IDisposable {
   }
   return Json(list);
  }
- public string Install(string k,string source){
+#if LOCAL_TEST
+ public Func<Package,long,Stream> fixture;
+#endif
+ public void DownloadAll(CancellationToken cancel,Action<string,int,int> begin){
+  var catalog=remote;
+  var queue=Catalog.Names.Take(3).Where(k=>{
+   var p=Installed(k);
+   return p==null||new Version(catalog.components[k].version)>new Version(p.version);
+  }).ToArray();
+  for(int i=0;i<queue.Length;i++){
+   cancel.ThrowIfCancellationRequested();
+   begin(queue[i],i+1,queue.Length);
+   Install(queue[i],null,cancel,catalog);
+  }
+ }
+ public string Install(string k,string source,CancellationToken cancel=default(CancellationToken),Catalog snapshot=null){
   if(!Catalog.Names.Contains(k))throw new InvalidOperationException();
-  var c=remote;
+  var c=snapshot??remote;
   if(source!=null){
    string manifest=Path.Combine(Path.GetDirectoryName(source),"manifest.json");
    if(File.Exists(manifest))c=Catalog.Read(File.ReadAllBytes(manifest));
@@ -184,32 +202,41 @@ sealed class Resources : IDisposable {
   string final=PathOf(p),temp=final+".part";
   if(source!=null){
    if(!Path.GetFileName(source).Equals(p.file,StringComparison.OrdinalIgnoreCase))throw new InvalidDataException(p.file);
-   using(var s=File.OpenRead(source)){if(s.Length!=p.size)throw new InvalidDataException("size");Copy(s,temp,0,p.size);}
+   using(var s=File.OpenRead(source)){if(s.Length!=p.size)throw new InvalidDataException("size");Copy(s,temp,0,p.size,cancel);}
   }else{
    long offset=File.Exists(temp)?new FileInfo(temp).Length:0;
    if(offset>=p.size)offset=0;
-   using(var r=Fetch(p.url,offset)){
+   progress("transfer",offset,p.size);
+#if LOCAL_TEST
+   if(fixture!=null){
+    using(var s=fixture(p,offset))Copy(s,temp,offset,p.size,cancel);
+   }else
+#endif
+   using(var r=Fetch(p.url,offset,cancel))
+   using(cancel.Register(r.Close)){
     if(r.StatusCode==HttpStatusCode.OK)offset=0;
     else if(r.StatusCode!=HttpStatusCode.PartialContent||r.Headers["Content-Range"]!="bytes "+offset+"-"+(p.size-1)+"/"+p.size)throw new InvalidDataException("Range");
-    using(var s=r.GetResponseStream())Copy(s,temp,offset,p.size);
+    using(var s=r.GetResponseStream())Copy(s,temp,offset,p.size,cancel);
    }
   }
+  cancel.ThrowIfCancellationRequested();
   progress("verify",p.size,p.size);
   using(var s=File.OpenRead(temp))Check(s,p);
+  cancel.ThrowIfCancellationRequested();
   if(!File.Exists(final))File.Move(temp,final);
   else{
    bool good=true;try{using(var s=File.OpenRead(final))Check(s,p);}catch(InvalidDataException){good=false;}
    if(good)File.Delete(temp);else File.Replace(temp,final,null);
   }
   if(k!="windows")Activate(k,c,true);
-  lock(gate){if(source==null||!Catalog.Names.Any(n=>remote.components.ContainsKey(n)&&(!c.components.ContainsKey(n)||new Version(remote.components[n].version)>new Version(c.components[n].version)))){Atomic(dir+"manifest.json",c.Raw);remote=c;}}
+  lock(gate){if(source!=null&&!Catalog.Names.Any(n=>remote.components.ContainsKey(n)&&(!c.components.ContainsKey(n)||new Version(remote.components[n].version)>new Version(c.components[n].version)))){Atomic(dir+"manifest.json",c.Raw);remote=c;}}
   return final;
  }
- void Copy(Stream input,string temp,long offset,long total){
+ void Copy(Stream input,string temp,long offset,long total,CancellationToken cancel){
   using(var s=new FileStream(temp,offset==0?FileMode.Create:FileMode.Append,FileAccess.Write)){
    var buffer=new byte[131072];int n;long last=0;
    while((n=input.Read(buffer,0,buffer.Length))>0){
-    offset+=n;if(offset>total)throw new InvalidDataException("size");
+    cancel.ThrowIfCancellationRequested();offset+=n;if(offset>total)throw new InvalidDataException("size");
     s.Write(buffer,0,n);if(offset-last>=1048576||offset==total){progress("transfer",offset,total);last=offset;}
    }
    if(offset!=total)throw new EndOfStreamException();

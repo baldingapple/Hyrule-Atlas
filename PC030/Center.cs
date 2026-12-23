@@ -7,6 +7,9 @@ using System.Windows.Forms;
 partial class Atlas {
  Resources store;
  bool busy;
+ System.Threading.CancellationTokenSource transfer;
+ string currentKey;
+ int currentStep,currentCount;
  async Task Probe(string code,string shot){
   var web=view.CoreWebView2;
   string result=await web.ExecuteScriptAsync("(()=>{"+code+"})()");
@@ -36,6 +39,10 @@ partial class Atlas {
      await Probe("return db.intro030&&!$('#valley')","restart");
     }
     await Probe("if(dlg.open)dlg.close();center();return !!$('#updateCenter')","center");
+    await Probe("window.savedComponents=components;db.en=true;center();return $('#downloadAll').innerText==='Download all'&&!$('#downloadAll').disabled","englishAll");
+    await Probe("db.en=false;pendingUpdate='all';center();resourceMessage('upProgress'+JSON.stringify({key:'map',step:1,count:3,n:50,total:100,phase:'transfer'}));return $('#upBar').value===50&&$('#downloadAll').disabled&&!!$('[data-resource=cancel]')&&!document.querySelector('#updateCenter section button:enabled')","progress");
+    await Probe("pendingUpdate='';components=components.map(c=>({...c,version:c.available||c.version,newer:c.key==='windows'}));center();return $('#downloadAll').disabled&&$('#updateCenter').innerText.includes('Всё установлено')","installed");
+    await Probe("components=window.savedComponents;center();return !$('#downloadAll').disabled","available");
     await Probe("dlg.close();if(records.length){action('fit');return !!guides['0xadb1f1e4ece6556f']&&quests.length===253}return true","");
     await Task.Delay(1100);
     await Probe("return true","offline");
@@ -49,10 +56,14 @@ partial class Atlas {
    if(!busy&&!IsDisposed){Send("upStatus"+store.Status());Send("upDone"+startup);}
    return;
   }
-  if(busy){Send("upDonebusy");return;}
+  if(op=="cancel"){if(transfer!=null)transfer.Cancel();return;}
+  if(busy)return;
+  bool all=op=="all";
   bool check=op=="check"||op=="startup";
-  if(!check&&!Catalog.Names.Contains(k))return;
+  if(!all&&!check&&!Catalog.Names.Contains(k))return;
   busy=true;
+  transfer=new System.Threading.CancellationTokenSource();
+  currentKey=k;currentStep=currentCount=1;
   string status="ok";
   try{
    if(check){await Task.Run(()=>store.Refresh());status="checked";}
@@ -65,22 +76,25 @@ partial class Atlas {
      }
     }
     await Task.Run(()=>{
-     if(op=="delete")store.Remove(k);
+     if(all)store.DownloadAll(transfer.Token,(key,step,count)=>{currentKey=key;currentStep=step;currentCount=count;});
+     else if(op=="delete")store.Remove(k);
      else if(op=="undo")store.Undo(k);
      else if(op=="download"||op=="import"){
-      string zip=store.Install(k,source);
+      string zip=store.Install(k,source,transfer.Token);
       if(k=="windows")global::Update.Start(zip,store.remote.components[k],root);
      }else throw new InvalidOperationException();
     });
     if(k=="windows"){Close();return;}
-    DataFiles();
+    if(!all)DataFiles();
    }
   }catch(Exception ex){var webError=ex as WebException;
    var response=webError==null?null:webError.Response as HttpWebResponse;
-   status=check?"offline":response!=null&&response.StatusCode==HttpStatusCode.NotFound?"missing":webError!=null&&webError.Status==WebExceptionStatus.ProtocolError?"server":webError!=null||ex is System.IO.EndOfStreamException?"network":"invalid";
+   status=transfer.IsCancellationRequested?"cancelled":check?"offline":response!=null&&response.StatusCode==HttpStatusCode.NotFound?"missing":webError!=null&&webError.Status==WebExceptionStatus.ProtocolError?"server":webError!=null||ex is System.IO.EndOfStreamException?"network":"invalid";
    if(response!=null)response.Dispose();}
   finally{
+   transfer.Dispose();transfer=null;
    busy=false;
+   if(all&&!IsDisposed)DataFiles();
    if(!IsDisposed){Send("upStatus"+store.Status());Send("upDone"+status);}
   }
  }

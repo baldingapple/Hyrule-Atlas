@@ -30,6 +30,7 @@ class UpdateTest {
     JSONObject bad=new JSONObject(manifest).put("payload","e30=");
     try{s.update(bad.toString());throw new AssertionError();}catch(IOException ok){}
     s.update(manifest);
+    check(s.pendingResources().equals(java.util.List.of("map","objects","guides")));
     Transfer transfer=new Transfer();
     Transfer.Progress progress=(done,total)->{};
     File temp=new File(root,"resume");
@@ -45,10 +46,13 @@ class UpdateTest {
       File f=new File(source,spec.getString("file"));
       File staging=s.part(id,spec);
       try(FileInputStream in=new FileInputStream(f)){transfer.copy(in,staging,f.length(),0,progress);}
+      check(s.pendingResources().get(0).equals(id));
       s.install(id,spec,staging);
+      check(!s.pendingResources().contains(id));
       check(s.active(id).length()==f.length());
       System.out.println(id+" verified "+f.length());
     }
+    check(s.pendingResources().isEmpty());
     JSONObject g=s.catalog.getJSONObject("guides");
     File part=s.part("guides",g);
     Files.write(part.toPath(),new byte[(int)g.getLong("size")]);
@@ -59,6 +63,7 @@ class UpdateTest {
     s.commit("guides",null,g);s.rollback("guides");
     check(s.active("guides")!=null);
     s.remove("guides");check(s.active("guides")==null && s.active("objects")!=null);
+    check(s.pendingResources().equals(java.util.List.of("guides")));
     s.remove("objects");s.remove("map");
     System.out.println("PASS: signed manifest, bad signature, hashes, damaged file, resume 206, restart 200, offline reopen, rollback, delete");
   }

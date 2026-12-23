@@ -238,7 +238,7 @@ function pin(x,y){
  let o=['u'+Date.now(),c,P.l,x,y,null,n,n,'',0];P.pins.push(o);P.show=[...enabled,c];P.mode=0;tab='filter';query='';rebuild();tool='';save();layout();dlg.close();card(o)}
 }
 function settings(){
- show('<h2>'+tr('Настройки|Settings')+' <small>0.3.0</small></h2>'+btn('decorate',tr('Оформить профиль|Customize profile'),'fill')+btn('center',tr('Центр обновлений|Update center'),'primary fill')+line('Язык / Language','<select id="lang">'+opt(['Русский','English'],+db.en)+'</select>')+line(tr('Оформление|Theme'),'<select id="theme">'+opt(['Хайрул|Hyrule','Зонау|Zonai','Графит|Graphite','Пергамент|Parchment'].map(tr),db.t)+'</select>')+
+ show('<h2>'+tr('Настройки|Settings')+' <small>0.3.1</small></h2>'+btn('decorate',tr('Оформить профиль|Customize profile'),'fill')+btn('center',tr('Центр обновлений|Update center'),'primary fill')+line('Язык / Language','<select id="lang">'+opt(['Русский','English'],+db.en)+'</select>')+line(tr('Оформление|Theme'),'<select id="theme">'+opt(['Хайрул|Hyrule','Зонау|Zonai','Графит|Graphite','Пергамент|Parchment'].map(tr),db.t)+'</select>')+
  [['size','Радиус значков|Icon radius',9,24],['alpha','Непрозрачность|Opacity',30,100],['font','Текст|Text',12,18]].map(([k,t,min,max])=>line(tr(t),'<input type="range" id="'+k+'" min="'+min+'" max="'+max+'" value="'+db[k]+'">')).join('')+
  [['labels','Подписи|Labels'],['cluster','Группировка|Clustering'],['borders','Границы вышек|Tower boundaries']].map(([k,t])=>line(tr(t),'<input type="checkbox" id="'+k+'" '+(db[k]?'checked':'')+'>')).join('')+
  line(btn('pin',tr('Поверх окон ⇅|Always on top ⇅')),btn('help',tr('Управление|Controls')))+'<hr>'+btn('close','OK','primary fill'))

@@ -1,9 +1,14 @@
-param([switch]$InitializeKey,[switch]$IncludeApps)
+param(
+ [switch]$InitializeKey,
+ [switch]$IncludeApps,
+ [ValidatePattern('^\d+\.\d+\.\d+$')][string]$AppVersion='0.3.1'
+)
 $ErrorActionPreference='Stop'
 Set-Location (Join-Path $PSScriptRoot '..')
-$out=Join-Path $PWD 'raw/release-0.3.0'
+$seed=Join-Path $PWD 'raw/release-0.3.0'
+$out=$seed
 if($IncludeApps){
- $out=Join-Path $PWD 'raw/publish-0.3.0'
+ $out=Join-Path $PWD "raw/publish-$AppVersion"
 }
 [IO.Directory]::CreateDirectory($out) | Out-Null
 $keyPath=Join-Path $PWD 'docs/update-key.json'
@@ -23,6 +28,7 @@ $rsa.ImportPkcs8PrivateKey([Security.Cryptography.ProtectedData]::Unprotect([IO.
 $pub=$rsa.ExportParameters($false)
 $known=Get-Content $keyPath -Raw|ConvertFrom-Json
 if((B64 $pub.Modulus) -cne $known.modulus -or (B64 $pub.Exponent) -cne $known.exponent){throw 'Wrong key'}
+function New-AtlasResourceFiles {
 node -e "const fs=require('fs');const s=fs.readFileSync('Atlas/data.js','utf8');const data=JSON.parse(s.replace(/^const tracks=/,'{\u0022tracks\u0022:').replace(/,\s*(quests|zones|records)=/g,(_,k)=>','+JSON.stringify(k)+':')+'}');if(data.quests.length!==253||!data.records.length||!data.zones||!data.tracks)throw Error('objects');fs.writeFileSync(process.argv[1],JSON.stringify(data));" "$out/objects.json"
 if($LASTEXITCODE){throw 'Invalid data'}
 Copy-Item guides.json "$out/guides.json"
@@ -42,18 +48,32 @@ try{
  if($count -ne 16383){throw "Unexpected tile count $count"}
 }finally{$target.Dispose();$zip.Dispose()}
 Move-Item "$out/map.tmp-$PID" "$out/map.zip" -Force
-$files=[ordered]@{map='map.zip';objects='objects.json';guides='guides.json'}
-if($IncludeApps){
- Copy-Item Versions/Hyrule-Atlas-Windows.zip,AndroidAtlas/builds/Hyrule-Atlas-Android.apk $out
- $files['windows']='Hyrule-Atlas-Windows.zip'
- $files['android']='Hyrule-Atlas-Android.apk'
 }
 $parts=[ordered]@{}
+$files=[ordered]@{map='map.zip';objects='objects.json';guides='guides.json'}
+if($IncludeApps){
+ # Reuse the published, signed resource entries verbatim for app-only updates.
+ $envData=Get-Content (Join-Path $seed 'manifest.json') -Raw | ConvertFrom-Json
+ $payload=[Convert]::FromBase64String($envData.payload)
+ $signature=[Convert]::FromBase64String($envData.signature)
+ if(!$rsa.VerifyData($payload,$signature,[Security.Cryptography.HashAlgorithmName]::SHA256,[Security.Cryptography.RSASignaturePadding]::Pkcs1)){throw 'Invalid resource manifest signature'}
+ $catalog=[Text.Encoding]::UTF8.GetString($payload) | ConvertFrom-Json
+ if($envData.v -ne 1 -or $catalog.v -ne 1){throw 'Unknown resource manifest format'}
+ foreach($k in $files.Keys){
+  $part=$catalog.components.$k
+  if($part.file -cne $files[$k] -or $part.url -cne "https://github.com/baldingapple/Hyrule-Atlas/releases/download/resources-1/$($files[$k])"){throw "Unexpected resource: $k"}
+  $parts[$k]=$part
+ }
+ Copy-Item Versions/Hyrule-Atlas-Windows.zip,AndroidAtlas/builds/Hyrule-Atlas-Android.apk $out
+ $files=[ordered]@{windows='Hyrule-Atlas-Windows.zip';android='Hyrule-Atlas-Android.apk'}
+}else{
+ New-AtlasResourceFiles
+}
 foreach($k in $files.Keys){
  $f=Get-Item (Join-Path $out $files[$k])
  $app=$k -in 'windows','android'
- $tag=if($app){'v0.3.0'}else{'resources-1'}
- $version=if($app){'0.3.0'}else{'1.0.0'}
+ $tag=if($app){"v$AppVersion"}else{'resources-1'}
+ $version=if($app){$AppVersion}else{'1.0.0'}
  $parts[$k]=[ordered]@{version=$version;file=$f.Name;size=$f.Length;sha256=(Get-FileHash $f.FullName).Hash.ToLowerInvariant();url="https://github.com/baldingapple/Hyrule-Atlas/releases/download/$tag/$($f.Name)"}
 }
 $bytes=[Text.Encoding]::UTF8.GetBytes((@{v=1;components=$parts}|ConvertTo-Json -Depth 6 -Compress))
