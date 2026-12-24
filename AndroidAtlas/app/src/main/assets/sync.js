@@ -15,6 +15,11 @@
     if (same) {
       for (const key of ['x','y','z','l','mode','dragons','overview']) profile[key] = P[key]
       profile.show = [...enabled]
+      if(P.switchData){
+        profile.hero=P.hero
+        profile.switchData=P.switchData
+        switchWifi.merge(profile,P.switchData)
+      }
     }
     const next = {...db,index:0,profiles:[profile],remote:{source,id,at:Date.now()}}
     const before = db
@@ -35,13 +40,14 @@
       tr('Пока нет загруженного профиля|No downloaded profile')
     const button = (cmd,title,cls='') => '<button class="fill '+cls+'" data-pc="'+cmd+'" '+
       (pending || !bridge ? 'disabled' : '')+'>'+tr(title)+'</button>'
-    show('<h2>'+tr('Синхронизация с ПК|PC sync')+'</h2><p>'+label+'</p>'+
+    show('<h2>'+tr('Сверка|Sync')+'</h2>'+switchWifi.controls(pending)+'<hr><h3>'+tr('Синхронизация с ПК|PC sync')+'</h3><p>'+label+'</p>'+
       '<p>'+tr('Подключите телефон и ПК к одной домашней сети. На ПК включите обмен для нужного профиля.|Use the same home network and enable sharing for the selected PC profile.')+'</p>'+
       (paired ? button('fetch','Синхронизировать|Sync now','primary') : '')+
       button('scan',paired ? 'Сканировать новый QR-код|Scan new QR code' : 'Сканировать QR-код|Scan QR code',paired?'':'primary')+
       button('image','Выбрать QR-код из изображения|Open QR image')+
       (paired ? button('forget','Отключить ПК|Disconnect PC','flat') : '')+
       '<p role="status" class="accent">'+esc(bridge ? message : tr('Откройте в приложении Android|Open in the Android app'))+'</p>')
+    switchWifi.bind()
     for (const b of dlg.querySelectorAll('[data-pc]')) b.onclick = () => {
       const cmd = b.dataset.pc
       if (cmd === 'forget' && !confirm(tr('Удалить подключение? Копия останется на телефоне.|Disconnect? The offline copy will remain.'))) return

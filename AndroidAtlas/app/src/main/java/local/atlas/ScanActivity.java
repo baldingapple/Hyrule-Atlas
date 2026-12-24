@@ -35,14 +35,15 @@ public final class ScanActivity extends ComponentActivity {
         view.setImplementationMode(PreviewView.ImplementationMode.COMPATIBLE);
         layout.addView(view,new LinearLayout.LayoutParams(-1,0,1));
         TextView hint = new TextView(this);
-        hint.setText("Наведите камеру на QR-код атласа на ПК");
+        boolean english=getIntent().getBooleanExtra("english",false);
+        hint.setText(english ? "Point the camera at the DBI QR code on Switch" : getIntent().getBooleanExtra("switch",false) ? "Наведите камеру на QR-код DBI на Switch" : "Наведите камеру на QR-код атласа на ПК");
         hint.setTextColor(0xff82f7d6);
         hint.setGravity(Gravity.CENTER);
         hint.setTextSize(17);
         hint.setPadding(24,30,24,30);
         layout.addView(hint);
         Button cancel = new Button(this);
-        cancel.setText("Отмена");
+        cancel.setText(english ? "Cancel" : "Отмена");
         cancel.setOnClickListener(v -> finish());
         layout.addView(cancel);
         SafeArea.install(this, layout);

@@ -12,7 +12,7 @@
     stats: 'M4 20v-7h3v7z M11 20V4h3v16z M18 20V9h3v11z',
     sync: 'M3 9a9 9 0 0 1 16-3l2 3m0-6v6h-6 M21 15a9 9 0 0 1-16 3l-2-3m0 6v-6h6'
   }
-  const labels = ['Карта|Map','Фильтры|Filters','Задания|Quests','Прогресс|Progress','С ПК|Sync']
+  const labels = ['Карта|Map','Фильтры|Filters','Задания|Quests','Прогресс|Progress','Сверка|Sync']
   const updateDock = () => {
     const current = dlg.open ? dlg.dataset.page : side.hidden ? 'map' : 'filters'
     for (const b of dock.children) b.setAttribute('aria-pressed', b.dataset.a === current)

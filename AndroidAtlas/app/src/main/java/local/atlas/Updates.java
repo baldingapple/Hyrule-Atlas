@@ -28,7 +28,7 @@ final class Updates {
     private volatile String importing;
     private volatile String component="";
     private volatile int step,count;
-    private static final String VERSION="0.3.1";
+    private static final String VERSION="0.3.2";
 
     Updates(MainActivity activity) throws Exception {
         owner=activity;

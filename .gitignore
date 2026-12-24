@@ -33,6 +33,8 @@ AndroidAtlas/screenshots/
 /Versions/0.1.10/
 /Versions/0.3.0/
 /Versions/0.3.1/
+/Versions/0.3.1-WiFi/
+/PC030/WifiUITest/
 /PC030/Clean/
 /PC030/DownloadCheck/
 /PC030/InstalledTest/
@@ -50,3 +52,4 @@ AndroidAtlas/screenshots/
 /Versions/0.1.6/*
 !/Versions/0.1.6/tiles/
 /Versions/0.1.7/
+/Versions/0.3.2/

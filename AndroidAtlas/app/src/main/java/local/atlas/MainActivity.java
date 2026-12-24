@@ -30,6 +30,7 @@ public class MainActivity extends ComponentActivity {
         ((android.view.View)map.getParent()).requestApplyInsets();
     }
     private WebView map;
+    private WifiBridge switchWifi;
     private Updates updates;
     private final OnBackPressedCallback leaveCenter = new OnBackPressedCallback(false) {
         @Override public void handleOnBackPressed() {
@@ -80,6 +81,8 @@ public class MainActivity extends ComponentActivity {
             }
         });
         map.addJavascriptInterface(new Bridge(),"AtlasPc");
+        switchWifi=new WifiBridge(map);
+        map.addJavascriptInterface(switchWifi,"AtlasWifi");
         try {
             updates=new Updates(this);
             getOnBackPressedDispatcher().addCallback(this,leaveCenter);
@@ -144,6 +147,16 @@ public class MainActivity extends ComponentActivity {
                 if (busy || isDestroyed()) return;
                 busy = true;
                 switch (command) {
+                    case "switchScanEn":
+                    case "switchScan":
+                        try {
+                            startActivityForResult(new Intent(MainActivity.this,ScanActivity.class)
+                                .putExtra("switch",true).putExtra("english","switchScanEn".equals(command)),104);
+                        } catch(RuntimeException ex) {
+                            busy=false;
+                            script("window.switchScanResult?.(null,true)");
+                        }
+                        break;
                     case "scan":
                     case "image":
                         try {
@@ -168,6 +181,13 @@ public class MainActivity extends ComponentActivity {
 
     @Override protected void onActivityResult(int requestCode,int resultCode,android.content.Intent data) {
         super.onActivityResult(requestCode,resultCode,data);
+        if (requestCode==104) {
+            busy=false;
+            String qr=resultCode==RESULT_OK && data!=null ? data.getStringExtra("qr") : null;
+            boolean error=data!=null && data.getStringExtra("error")!=null;
+            script("window.switchScanResult?.("+(qr==null?"null":JSONObject.quote(qr))+","+error+")");
+            return;
+        }
         if (requestCode==103) {
             if(resultCode==RESULT_OK && data!=null)updates.picked(data.getData());
             return;
@@ -211,6 +231,7 @@ public class MainActivity extends ComponentActivity {
         } catch (Exception e) { result("error","Не удалось прочитать изображение."); }
     }
     @Override protected void onDestroy() {
+        if(switchWifi!=null)switchWifi.close();
         if(updates!=null)updates.close();
         worker.shutdownNow();
         map.destroy();

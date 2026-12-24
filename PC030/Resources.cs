@@ -46,7 +46,7 @@ class Catalog {
  }
 }
 sealed class Resources : IDisposable {
- public const string VersionName="0.3.1";
+ public const string VersionName="0.3.2";
  readonly string dir;
  public readonly string Home;
  public volatile Catalog remote;

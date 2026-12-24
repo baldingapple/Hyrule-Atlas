@@ -22,6 +22,12 @@ final class Qr {
     }
 
     private static String read(LuminanceSource source) {
+        String text = decode(source);
+        // DBI displays light modules on a blue screen. Invert before local thresholding.
+        return text != null ? text : decode(source.invert());
+    }
+
+    private static String decode(LuminanceSource source) {
         try {
             BinaryBitmap bitmap = new BinaryBitmap(new HybridBinarizer(source));
             return new QRCodeReader().decode(bitmap,Collections.singletonMap(DecodeHintType.TRY_HARDER,true)).getText();

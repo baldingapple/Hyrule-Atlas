@@ -1,5 +1,29 @@
 # История изменений
 
+## Windows и Android / Windows and Android 0.3.2
+
+## Русский
+
+- **Windows и Android.** В «Сверке» можно прочитать сохранение Tears of the Kingdom со Switch по Wi-Fi без кабеля и промежуточного ПК. Для каждого слота видны игровое время, отметки и выполненные задания. Сначала проверьте изменения, затем нажмите «Применить». Ручные отметки и заметки сохраняются.
+- **Android.** Сканер распознаёт светлый QR-код DBI на синем фоне. В «Пути героя» появились воспроизведение, перемотка, скорость, цветная шкала, статистика, плавная камера и четыре режима слоёв.
+
+### Подключение
+Сохраните и закройте игру. В DBI запустите FTP-сервер в режиме «Сохранения». В Атласе выберите **Сверка → Со Switch по Wi-Fi**. Введите адрес или отсканируйте QR-код на Android. Выберите пользователя и слот. Атлас только читает файлы консоли. FTP не шифрует данные, поэтому используйте доверенную сеть и отключите сервер после импорта.
+
+### Обновление
+Откройте «Центр обновлений» и проверьте обновления. При ручной установке на Windows закройте Атлас и распакуйте ZIP, сохранив папку `Data` рядом с `Atlas.exe`. На Android установите отладочный APK поверх предыдущей версии. Актуальную карту повторно скачивать не нужно.
+
+## English
+
+- **Windows and Android.** Import a Tears of the Kingdom save directly from your Switch over Wi-Fi. Each slot shows play time, map markers and completed quests. Review changes before selecting **Apply**. Manual markers and notes are preserved.
+- **Android.** The scanner now reads DBI’s light QR codes on a blue background. Hero’s Path adds playback, seeking, speed controls, a color-coded timeline, statistics, smooth camera tracking and four layer modes.
+
+### Connect
+Save and close the game. Start DBI’s FTP server in Saves mode. In the atlas, choose **Sync → From Switch over Wi-Fi**. Enter the address or scan the QR code on Android. Choose a user and a save slot. The atlas only reads files on the console. FTP is unencrypted, so use a trusted network and stop the server when finished.
+
+### Update
+Check for updates in the Update Center. For a manual Windows update, close the atlas and extract the ZIP, keeping `Data` next to `Atlas.exe`. On Android, install the debug APK over the previous version. An up-to-date map does not need to be downloaded again.
+
 ## Windows и Android 0.3.1
 
 В «Центре обновлений» появилась кнопка **«Скачать всё»**. Она ставит в очередь HD-карту, объекты с заданиями и гайды. Атлас пропускает уже установленные компоненты актуальной версии. Например, если на устройстве есть карта и объекты, скачаются только гайды.

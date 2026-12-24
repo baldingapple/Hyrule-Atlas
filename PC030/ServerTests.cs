@@ -23,7 +23,28 @@ sealed partial class ProfileServer {
    return Encoding.UTF8.GetString(new BinaryReader(tls).ReadBytes(length));
   }
  }
+ static void WifiRejected(Action operation){
+  try{operation();}catch(IOException){return;}
+  throw new Exception("Invalid Wi-Fi input accepted");
+ }
+ static void WifiTests(){
+  var wifi=new SwitchWifi("ftp://192.168.1.10:5000/");
+  new SwitchWifi("10.0.0.1");
+  foreach(var address in new[]{"127.0.0.1","192.168.1.1:0","10.0.0.1:65536","example.org","172.32.0.1","ftp://10.0.0.1/folder"})
+   WifiRejected(()=>new SwitchWifi(address));
+  foreach(var user in new[]{"..","a/b","a\\b","a\nb","SD_Cache.0000"})
+   WifiRejected(()=>wifi.Slots(user));
+  WifiRejected(()=>wifi.Run(new[]{"","user","../slot_00"}));
+  byte[] sample={4,3,2,1,7};
+  SwitchWifi.Verify(5,sample,false,delegate{throw new Exception("unexpected retry");});
+  SwitchWifi.Verify(5,sample,true,()=>sample.ToArray());
+  WifiRejected(()=>SwitchWifi.Verify(6,sample,true,()=>sample));
+  WifiRejected(()=>SwitchWifi.Verify(5,sample,true,()=>new byte[]{4,3,2,1,8}));
+  WifiRejected(()=>SwitchWifi.Verify(5,new byte[5],false,null));
+  Console.WriteLine("Wi-Fi validation and 426 retry OK");
+ }
  static void Main(){
+  WifiTests();
   string dir=Directory.CreateDirectory("PC030/net-"+Guid.NewGuid().ToString("N")).FullName+@"\";
   string id=Guid.NewGuid().ToString(),key,fp;
   File.WriteAllText(dir+"atlas.json",Json(new{profiles=new[]{new{syncId=id,name="Хайрул",test=new int[]{2,3}},new{syncId="another",name="secret",test=new int[]{6,7}}}}));

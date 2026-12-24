@@ -26,13 +26,13 @@ def web = tasks.register('prepareAtlas', Sync) {
                 return ''
             }
             if (line.startsWith('const levels=')) return line.split(',backgrounds=')[0]+',backgrounds=[]'
-            if (line.contains('let img=backgrounds[P.l]')) return ' terrain.render(c)'
+            if (line.contains('let img=backgrounds[P.l]')) return ' terrain.render(c);window.heroPath?.paint(c,false)'
             if (line.startsWith('function resize()')) return 'function resize(){mapBounds.resize()}'
             if (line.startsWith('function zoom(')) return 'function zoom(n,x=W/2,y=H/2){mapBounds.zoom(n,x,y)}'
             if (line.startsWith('function draw()')) return 'function draw(){mapBounds.limit();if(!frame)frame=requestAnimationFrame(paint)}'
             if (line.startsWith('function save()')) return line.replace('P.show=', 'mapBounds.limit();P.show=')
             if (line.contains('c.clearRect(0,0,W,H)')) return ' mapBounds.begin(c)'
-            if (line.trim()=='statusAt(P.x,P.y)') return ' c.restore();statusAt(P.x,P.y)'
+            if (line.trim()=='statusAt(P.x,P.y)') return ' window.heroPath?.paint(c,true);c.restore();statusAt(P.x,P.y)'
             if (line.contains("case 'fit':")) return " case 'fit':P.x=P.y=0;P.z=mapBounds.fit();focusPoint=null;closePanel();save();return"
 
             line = line.replace("X, Y, Z", "X, Y")
@@ -65,8 +65,8 @@ android {
         applicationId 'local.atlas.viewer'
         minSdk 26
         targetSdk 36
-        versionCode 10
-        versionName '0.3.1'
+        versionCode 11
+        versionName '0.3.2'
     }
     sourceSets.main.assets.srcDir layout.buildDirectory.dir('generated/lite')
 }

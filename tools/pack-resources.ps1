@@ -1,7 +1,7 @@
 param(
  [switch]$InitializeKey,
  [switch]$IncludeApps,
- [ValidatePattern('^\d+\.\d+\.\d+$')][string]$AppVersion='0.3.1'
+ [ValidatePattern('^\d+\.\d+\.\d+$')][string]$AppVersion='0.3.2'
 )
 $ErrorActionPreference='Stop'
 Set-Location (Join-Path $PSScriptRoot '..')

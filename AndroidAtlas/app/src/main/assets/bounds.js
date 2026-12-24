@@ -55,6 +55,6 @@ const mapBounds = (() => {
   function inside(x,y) {
     return x>=X(-6000) && x<=X(6000) && y>=Y(5000) && y<=Y(-5000)
   }
-  return {fit,limit,resize,zoom,begin,inside}
+  return {constrain,fit,limit,resize,zoom,begin,inside}
 })()
 

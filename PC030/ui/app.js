@@ -1,4 +1,4 @@
-﻿const $=s=>document.querySelector(s),cv=$('canvas'),ctx=cv.getContext('2d'),dlg=$('dialog'),host=window.chrome?.webview
+const $=s=>document.querySelector(s),cv=$('canvas'),ctx=cv.getContext('2d'),dlg=$('dialog'),host=window.chrome?.webview
 const post=s=>host?host.postMessage(s):s.startsWith('put')&&localStorage.setItem('atlas',s.slice(3))
 const esc=s=>String(s??'').replace(/[&<>"']/g,x=>'&#'+x.charCodeAt(0)+';')
 const categories={
@@ -238,7 +238,7 @@ function pin(x,y){
  let o=['u'+Date.now(),c,P.l,x,y,null,n,n,'',0];P.pins.push(o);P.show=[...enabled,c];P.mode=0;tab='filter';query='';rebuild();tool='';save();layout();dlg.close();card(o)}
 }
 function settings(){
- show('<h2>'+tr('Настройки|Settings')+' <small>0.3.1</small></h2>'+btn('decorate',tr('Оформить профиль|Customize profile'),'fill')+btn('center',tr('Центр обновлений|Update center'),'primary fill')+line('Язык / Language','<select id="lang">'+opt(['Русский','English'],+db.en)+'</select>')+line(tr('Оформление|Theme'),'<select id="theme">'+opt(['Хайрул|Hyrule','Зонау|Zonai','Графит|Graphite','Пергамент|Parchment'].map(tr),db.t)+'</select>')+
+ show('<h2>'+tr('Настройки|Settings')+' <small>0.3.2</small></h2>'+btn('decorate',tr('Оформить профиль|Customize profile'),'fill')+btn('center',tr('Центр обновлений|Update center'),'primary fill')+line('Язык / Language','<select id="lang">'+opt(['Русский','English'],+db.en)+'</select>')+line(tr('Оформление|Theme'),'<select id="theme">'+opt(['Хайрул|Hyrule','Зонау|Zonai','Графит|Graphite','Пергамент|Parchment'].map(tr),db.t)+'</select>')+
  [['size','Радиус значков|Icon radius',9,24],['alpha','Непрозрачность|Opacity',30,100],['font','Текст|Text',12,18]].map(([k,t,min,max])=>line(tr(t),'<input type="range" id="'+k+'" min="'+min+'" max="'+max+'" value="'+db[k]+'">')).join('')+
  [['labels','Подписи|Labels'],['cluster','Группировка|Clustering'],['borders','Границы вышек|Tower boundaries']].map(([k,t])=>line(tr(t),'<input type="checkbox" id="'+k+'" '+(db[k]?'checked':'')+'>')).join('')+
  line(btn('pin',tr('Поверх окон ⇅|Always on top ⇅')),btn('help',tr('Управление|Controls')))+'<hr>'+btn('close','OK','primary fill'))
@@ -278,8 +278,102 @@ function stats(){
  report(tr('Все отметки|All markers'),rows)+line(tr('Семена короков|Korok seeds'),'<b>'+(counts(byCat.seed)+2*counts(byCat.pair))+' / 1000</b>')+
  levels.map((t,i)=>report(tr(t),rows.filter(o=>o[2]==i))).join('')+'<hr>'+keys().map(k=>report(cat(k),byCat[k]||[])).join('')+'<hr><h3>'+tr('Зоны вышек|Tower regions')+'</h3>'+byCat.tower.map(o=>report(title(o),rows.filter(v=>v[9]==o[9]))).join('')+'<hr><h3>'+tr('История|History')+'</h3>'+P.log.map(x=>'<p>'+esc(x)+'</p>').join(''))
 }
+let wifiAddress='',wifiUser='',wifiChoices=[],wifiRequest=0,wifiScan=null
+function nextWifiInfo(scan){
+ if(!dlg.open||!scan.list.isConnected||scan.id!==wifiRequest||scan.index>=scan.rows.length){
+  wifiScan=null
+  return
+ }
+ const row=scan.rows[scan.index]
+ row.info.textContent=tr('Читаю сохранение…|Reading save…')
+ scan.timer=setTimeout(()=>wifiInfoReply('wifiInfo:'+scan.id+'\n'+row.name+'\n'),45000)
+ post('wifiInfo:'+scan.id+'\n'+wifiAddress+'\n'+wifiUser+'\n'+row.name)
+}
+function wifiInfoReply(message){
+ const scan=wifiScan
+ if(!scan)return
+ const row=scan.rows[scan.index],prefix='wifiInfo:'+scan.id+'\n'+row.name+'\n'
+ if(!message.startsWith(prefix))return
+ clearTimeout(scan.timer)
+ if(scan.resume||!dlg.open||!scan.list.isConnected||scan.id!==wifiRequest){
+  wifiScan=null
+  if(scan.resume)scan.resume()
+  return
+ }
+ try{
+  const raw=atob(message.slice(prefix.length)),bytes=new Uint8Array(raw.length)
+  for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i)
+  const {time,found}=parseSave(bytes.buffer)
+  const done=found.filter(id=>id.startsWith('q')).length
+  row.time=time
+  row.info.textContent=duration(time)+' · '+tr('Отметки|Markers')+' '+(found.length-done)+
+   (quests.length?' · '+tr('Задания|Quests')+' '+done+' / '+quests.length:'')
+ }catch{
+  row.info.textContent=tr('Сводка недоступна · нажми для чтения|Summary unavailable · click to read')
+ }
+ // Keep the original data-a index even after reordering the visible buttons.
+ const sort=()=>{
+  if(!scan.list.isConnected)return
+  if(scan.list.querySelector(':active')){setTimeout(sort,100);return}
+  const focused=document.activeElement
+  const sorted=scan.rows.slice().sort((a,b)=>b.time-a.time)
+  sorted.forEach(({button},i)=>{
+   if(scan.list.children[i]!==button)scan.list.insertBefore(button,scan.list.children[i])
+  })
+  if(scan.list.contains(focused)&&document.activeElement!==focused)focused.focus({preventScroll:true})
+ }
+ sort()
+ scan.index++
+ nextWifiInfo(scan)
+}
+function wifiForm(error=''){
+ try{wifiAddress ||= localStorage.getItem('switchWifi')||''}catch{}
+ show('<h2>Switch · Wi-Fi</h2><p>'+tr('Сохрани игру и полностью закрой её. В DBI запусти FTP-сервер и выбери «Сохранения». ПК и Switch должны быть в одной доверенной сети. FTP не шифрует данные.|Save and close the game. In DBI start the FTP server and choose Saves. Connect both devices to the same trusted network. FTP is unencrypted.')+'</p>'+
+ (error?'<p role="alert">'+esc(error)+'</p>':'')+'<label for="wifiAddress">'+tr('Адрес Switch · порт по умолчанию 5000|Switch address · default port 5000')+'</label><input id="wifiAddress" class="fill" maxlength="40" placeholder="192.168.1.10:5000"><hr>'+
+ btn('wifiConnect',tr('Найти сохранения|Find saves'),'primary fill')+'<hr>'+btn('sync',tr('Назад|Back'),'flat'))
+ const input=$('#wifiAddress')
+ input.value=wifiAddress;input.focus()
+ input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();action('wifiConnect')}}
+}
+function wifiLoad(...selection){
+ const id=++wifiRequest
+ show('<h2>Switch · Wi-Fi</h2><div class="usbLine"></div><p role="status" id="wifiWait'+id+'">'+tr(selection.length===2?'Читаю прогресс и путь героя…|Reading progress and Hero Path…':'Ищу сохранения…|Finding saves…')+'</p>')
+ const send=()=>{
+  if(dlg.open&&id===wifiRequest&&$('#wifiWait'+id))post('wifi:'+id+'\n'+[wifiAddress,...selection].join('\n'))
+ }
+ // DBI handles one read at a time. Give the selected slot priority after the current read.
+ if(wifiScan)wifiScan.resume=send
+ else send()
+}
+function wifiReply(message){
+ const cut=message.indexOf('\n'),id=message.slice(5,cut),s=message.slice(cut+1)
+ if(!dlg.open||id!==String(wifiRequest)||!$('#wifiWait'+id))return
+ if(s.startsWith('wifiError')){
+  const errors={
+   address:'Укажи локальный IPv4-адрес Switch и порт.|Enter the local Switch IPv4 address and port.',
+   folder:'Закрой игру, выбери «Сохранения» в DBI и перезапусти FTP-сервер.|Close the game, choose Saves in DBI and restart FTP.',
+   invalid:'Не удалось подтвердить целостность сохранения. Повтори чтение.|Could not verify the save. Try again.',
+   busy:'Дождись завершения предыдущего чтения.|Wait for the previous read to finish.'
+  }
+  return wifiForm(tr(errors[s.slice(9)]||'Нет соединения. Проверь адрес, сеть и FTP-сервер DBI.|Connection failed. Check the address, network and DBI FTP server.'))
+ }
+ if(s.startsWith('wifiSave'))return 'sav'+s.slice(8)
+ const users=s.startsWith('wifiUsers')
+ wifiChoices=s.slice(9).split('\n').filter(Boolean)
+ if(!wifiChoices.length)return wifiForm(tr('Нет сохранений. Проверь выбранный раздел DBI и профиль игры.|No saves found. Check the DBI section and game profile.'))
+ try{localStorage.setItem('switchWifi',wifiAddress)}catch{}
+ show('<h2>Switch · Wi-Fi</h2><p>'+(users?tr('Выбери пользователя Switch|Choose Switch user'):esc(wifiUser)+' · '+tr('Выбери слот для предпросмотра|Choose a slot to preview'))+'</p>'+
+ '<div id="wifiChoices">'+wifiChoices.map((name,i)=>users?btn('wifiUser:'+i,esc(name),'row'):
+ btn('wifiSlot:'+i,'<span><b>'+esc(name)+'</b><br><small>'+tr('В очереди|Queued')+'</small></span>','row')).join('')+'</div><hr>'+btn(users?'wifi':'wifiConnect',tr('Назад|Back'),'flat'))
+ if(!users){
+  const list=$('#wifiChoices')
+  const rows=Array.from(list.children,(button,i)=>({button,name:wifiChoices[i],info:button.querySelector('small'),time:-1}))
+  wifiScan={list,rows,index:0,id:wifiRequest}
+  nextWifiInfo(wifiScan)
+ }
+}
 function sync(){
- show('<h2>'+tr('Сверка со Switch|Switch sync')+'</h2><p>'+tr('Сохрани игру и закрой её. В DBI запусти MTP по USB. В разделе 7: Saves → Installed games → Zelda выбери пользователя и нужный слот. Скопируй progress.sav и footprint.sav из одного слота в одну папку и выбери progress.sav.|Save and close the game. Start DBI MTP over USB. Open 7: Saves → Installed games → Zelda, choose your user and slot. Copy the slot to your PC or try selecting progress.sav directly.')+'</p>'+btn('phone',tr('Передача на Android|Share with Android'),'fill')+'<hr>'+btn('usb:-1',tr('Искать на Switch по USB · β|Scan Switch over USB · β'),'fill')+'<hr>'+btn('sav',tr('Выбрать progress.sav|Select progress.sav'),'primary fill')+'<hr><p>'+tr('Папка на ПК. При открытии проверяется самый свежий файл. Наблюдение работает до закрытия атласа.|Local folder. Checks the newest file and watches for changes until exit.')+'</p>'+esc(watched)+btn(watched?'stop':'folder',watched?tr('Остановить|Stop'):tr('Выбрать папку|Watch folder'),'fill')+'<hr><p>'+tr('Wi-Fi · экспериментально. Нужна копия на SD и запущенный FTP DBI в доверенной локальной сети. Передача без шифрования.|Experimental Wi-Fi. Requires a copy on SD and DBI FTP on a trusted LAN. Transfer is unencrypted.')+'</p>'+btn('ftp',tr('Получить по FTP|Read over FTP'),'fill')+(P.rollback?'<hr>'+btn('rollback',tr('Отменить последнюю сверку|Undo last sync'),'fill'):''))
+ show('<h2>'+tr('Сверка со Switch|Switch sync')+'</h2>'+btn('wifi',tr('Со Switch по Wi-Fi|From Switch over Wi-Fi'),'primary fill')+'<hr><p>'+tr('Сохрани игру и закрой её. В DBI запусти MTP по USB. В разделе 7: Saves → Installed games → Zelda выбери пользователя и нужный слот. Скопируй progress.sav и footprint.sav из одного слота в одну папку и выбери progress.sav.|Save and close the game. Start DBI MTP over USB. Open 7: Saves → Installed games → Zelda, choose your user and slot. Copy the slot to your PC or try selecting progress.sav directly.')+'</p>'+btn('phone',tr('Передача на Android|Share with Android'),'fill')+'<hr>'+btn('usb:-1',tr('Искать на Switch по USB · β|Scan Switch over USB · β'),'fill')+'<hr>'+btn('sav',tr('Выбрать progress.sav|Select progress.sav'),'primary fill')+'<hr><p>'+tr('Папка на ПК. При открытии проверяется самый свежий файл. Наблюдение работает до закрытия атласа.|Local folder. Checks the newest file and watches for changes until exit.')+'</p>'+esc(watched)+btn(watched?'stop':'folder',watched?tr('Остановить|Stop'):tr('Выбрать папку|Watch folder'),'fill')+'<hr><p>'+tr('Для резервной копии на SD можно указать полный FTP-путь к progress.sav. Используй доверенную сеть.|For an SD backup, enter the full FTP path to progress.sav on a trusted network.')+'</p>'+btn('ftp',tr('Копия на SD по FTP|SD backup via FTP'),'fill')+(P.rollback?'<hr>'+btn('rollback',tr('Отменить последнюю сверку|Undo last sync'),'fill'):''))
 }
 function duration(s){return [Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(v=>String(v).padStart(2,'0')).join(':')}
 function preview(buf,date,trail=null){
@@ -348,6 +442,15 @@ function action(a){
  case 'newprofile':case 'rename':ask(tr('Имя профиля|Profile name'),n=>{if(cmd=='rename')P.name=n;else{db.index=db.profiles.push(fresh(n))-1;post('stop')}init(db);save()},cmd=='rename'?P.name:'');return
  case 'profile':post('stop');db.index=i;dlg.close();init(db);save();return
  case 'sync':sync();return
+ case 'wifi':wifiForm();return
+ case 'wifiConnect':{
+  const input=$('#wifiAddress')
+  if(input)wifiAddress=input.value.trim().replace(/^ftp:\/\//i,'').replace(/\/$/,'')
+  if(!wifiAddress){wifiForm(tr('Введи адрес Switch.|Enter the Switch address.'));return}
+  wifiLoad();return
+ }
+ case 'wifiUser':wifiUser=wifiChoices[i];wifiLoad(wifiUser);return
+ case 'wifiSlot':wifiLoad(wifiUser,wifiChoices[i]);return
  case 'ftp':ask('FTP · progress.sav',n=>{if(n.startsWith('ftp://'))post(n)},'ftp://192.168.1.10:5000/backup/slot_00/progress.sav');return
  case 'apply':{
  let {s,date,delta}=pending;post('backup');P.rollback={ids:delta,time:P.time,date:P.date,opened:P.opened,trailIndex:P.trailIndex,showHero:P.hero?.show}
@@ -468,6 +571,8 @@ window.onerror=(msg,url,line)=>{if(host)post('error'+msg+' '+line)}
 if(host){host.addEventListener('message',e=>{
  let s=e.data
  try{
+ if(s.startsWith('wifiInfo:')){wifiInfoReply(s);return}
+ if(s.startsWith('wifi:')){s=wifiReply(s);if(!s)return}
  if(resourceMessage(s))return
  if(s.startsWith('win')){winState=s;windowButtons();return}
  if(s.startsWith('guides')){guides=JSON.parse(s.slice(6));return}

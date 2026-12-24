@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Linq;
@@ -11,7 +11,7 @@ using System.Threading.Tasks;
 using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Web.WebView2.Core;
 
-[assembly:System.Reflection.AssemblyVersion("0.3.1.0")]
+[assembly:System.Reflection.AssemblyVersion("0.3.2.0")]
 partial class Atlas : Form {
  ProfileServer server;
  readonly WebView2 view = new WebView2();
@@ -135,6 +135,7 @@ partial class Atlas : Form {
  readonly List<object> slots=new List<object>();
  readonly List<string> localSlots=new List<string>();
  bool scanning;
+ Task<string> wifiSummary;
  int stage;
  void FindSlots(dynamic folder,int depth,string name,List<string> names,bool inGame=false){
   if(depth>7||names.Count>=80)return;
@@ -283,6 +284,40 @@ partial class Atlas : Form {
     await Task.Delay(350);
     using(var f=File.Create(root+"test-"+s+".png"))await view.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,f);
     Send("shotDone");
+   }
+   if(s.StartsWith("wifiInfo:")){
+    var fields=s.Substring(9).Split('\n');
+    int id;
+    if(fields.Length!=4||!int.TryParse(fields[0],out id))return;
+    string prefix="wifiInfo:"+id+"\n"+fields[3]+"\n";
+    if(scanning||wifiSummary!=null){Send(prefix);return;}
+    string result="";
+    try{
+     wifiSummary=Task.Run(()=>new SwitchWifi(fields[1]).Run(fields.Skip(1).ToArray(),true));
+     result=await wifiSummary;
+    }catch(Exception){ /* An unreadable slot must not block other previews. */ }
+    finally{wifiSummary=null;}
+    if(!IsDisposed)Send(prefix+result);
+    return;
+   }
+   if(s.StartsWith("wifi:")){
+    var fields=s.Substring(5).Split('\n');
+    int id;
+    if(fields.Length<2||!int.TryParse(fields[0],out id))return;
+    string prefix="wifi:"+id+"\n";
+    if(scanning){Send(prefix+"wifiErrorbusy");return;}
+    scanning=true;
+    string result;
+    try{
+     // DBI serves one transfer at a time. A click takes priority over the next summary.
+     if(wifiSummary!=null)try{await wifiSummary;}catch(Exception){}
+     result=await Task.Run(()=>new SwitchWifi(fields[1]).Run(fields.Skip(1).ToArray()));
+    }
+    catch(IOException err){result="wifiError"+err.Message;}
+    catch(Exception){result="wifiErrornetwork";}
+    finally{scanning=false;}
+    if(!IsDisposed)Send(prefix+result);
+    return;
    }
    if(s.StartsWith("usb:")){
     if(scanning){Send("usbError8");return;}
